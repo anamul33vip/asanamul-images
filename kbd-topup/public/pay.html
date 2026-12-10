@@ -22,6 +22,7 @@
 .gw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .gw-tile { border-radius: .75rem; padding: 22px 12px; cursor: pointer; font-family: inherit; border: 1px solid #e2e8f0; text-align: center; }
 .gw-tile .gw-tile-name { font-weight: 800; font-size: 18px; }
+.gw-tile-logo { display: block; margin: 0 auto 8px; height: 44px; max-width: 100%; object-fit: contain; }
 .gw-tile.bkash { background: #fce7f3; border-color: #f9a8d4; }
 .gw-tile.bkash .gw-tile-name { color: #e2136e; }
 .gw-tile.nagad { background: #dbeafe; border-color: #93c5fd; }
@@ -65,9 +66,9 @@
       <div style="padding:16px" id="method-list">
         <button class="gw-mb-btn" type="button" id="mb-btn">মোবাইল ব্যাংকিং</button>
         <div class="gw-tiles" id="gw-tiles">
-          <button type="button" class="gw-tile nagad pay-method-btn" data-provider="nagad"><span class="gw-tile-name">নগদ</span></button>
-          <button type="button" class="gw-tile rocket pay-method-btn" data-provider="rocket"><span class="gw-tile-name">রকেট</span></button>
-          <button type="button" class="gw-tile bkash pay-method-btn" data-provider="bkash"><span class="gw-tile-name">বিকাশ</span></button>
+          <button type="button" class="gw-tile nagad pay-method-btn" data-provider="nagad"><img class="gw-tile-logo" src="/images/nagad-logo.png" alt="নগদ" onerror="this.style.display='none'"><span class="gw-tile-name">নগদ</span></button>
+          <button type="button" class="gw-tile rocket pay-method-btn" data-provider="rocket"><img class="gw-tile-logo" src="/images/rocket-logo.png" alt="রকেট" onerror="this.style.display='none'"><span class="gw-tile-name">রকেট</span></button>
+          <button type="button" class="gw-tile bkash pay-method-btn" data-provider="bkash"><img class="gw-tile-logo" src="/images/bkash-logo.png" alt="বিকাশ" onerror="this.style.display='none'"><span class="gw-tile-name">বিকাশ</span></button>
         </div>
       </div>
       <div style="padding:16px;display:none" id="method-detail"></div>
