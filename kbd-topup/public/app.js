@@ -354,8 +354,10 @@ function refreshHeaderAuth() {
       return;
     }
     var u = d.user;
-    box.innerHTML = '<span class="user-name">' + esc(u.name) + '</span>'
-      + '<a class="wallet-pill" href="account.html">' + fmtTk(u.wallet) + '</a>';
+    var letter = String(u.name || '?').charAt(0).toUpperCase();
+    box.innerHTML = '<span class="avatar-circle">' + esc(letter) + '</span>'
+      + '<span class="wallet-pill"><a href="account.html" style="color:inherit;display:inline-flex;align-items:center;gap:6px;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>' + fmtTk(u.wallet) + '</a>'
+      + '<a class="wp-plus" href="addmoney.html" aria-label="অ্যাড মানি">+</a></span>';
   });
 }
 function renderFooter() {
@@ -370,6 +372,9 @@ function renderFooter() {
     var tgch = s.telegram_channel || 'https://t.me/khelobangladesh_live';
     var hours = s.support_hours || '8:00AM - 12:00PM';
     var html = '';
+    html += '<div class="footer-video"><div class="container"><div class="fv-in">'
+      + '<iframe src="https://www.youtube.com/embed/JeG9JSmOmDs" title="কিভাবে টপআপ করবেন" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>'
+      + '</div></div></div>';
     html += '<div class="container"><div class="support-head"><h2>যোগাযোগ ও সাপোর্ট</h2>';
     html += '<p>একটি চ্যানেল বেছে নিন — আমরা যত দ্রুত সম্ভব উত্তর দেব</p>';
     html += '<div class="support-btns">';
@@ -386,13 +391,14 @@ function renderFooter() {
     html += '<a class="social-icon" href="' + esc(tg) + '" target="_blank" rel="noopener" aria-label="Telegram">✈</a>';
     html += '<a class="social-icon" href="https://youtube.com/@khelobangladesh_live" target="_blank" rel="noopener" aria-label="YouTube">▶</a>';
     html += '</div></div>';
+    html += '<div class="footer-panel"><div class="footer-title">Our Mobile App</div>';
+    html += '<p class="footer-copy">KBD TopUp অ্যাপটি হোম স্ক্রিনে ইনস্টল করুন — দ্রুত টপ-আপ, নোটিফিকেশন ও অফার।</p>';
+    html += '<a class="app-badge play-badge" href="/" onclick="installApp(); return false;" aria-label="Get it on Google Play"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00D9FF" d="M3.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l.1.1 9.3-9.3v-.2L3.7 2.2l-.1.1z"/><path fill="#FFCE00" d="M16.4 8.6 13 12l3.4 3.4 4.1-2.3c1.2-.7 1.2-2.4 0-3.1l-4.1-2.4z"/><path fill="#FF3A44" d="M16.4 15.4 13 12 3.6 21.7c.4.4 1 .5 1.7.1l11.1-6.4z"/><path fill="#00F076" d="M16.4 8.6 5.3 2.1c-.7-.4-1.3-.3-1.7.1L13 12l3.4-3.4z"/></svg><span><small>GET IT ON</small><b>Google Play</b></span></a>';
+    html += '<div style="margin-top:10px"><button class="btn" type="button" onclick="installApp()">অ্যাপ ইনস্টল করুন</button></div>';
+    html += '</div>';
     html += '<div class="footer-panel"><div class="footer-title">Support Center</div>';
     html += '<a class="footer-support" href="' + esc(wa) + '" target="_blank" rel="noopener"><div class="ficon">✆</div><div class="fcopy"><p>' + esc(hours) + '</p><span class="number">হোয়াটসঅ্যাপ সাপোর্ট</span></div></a>';
     html += '<a class="footer-support" href="' + esc(tg) + '" target="_blank" rel="noopener"><div class="ficon">✈</div><div class="fcopy"><p>' + esc(hours) + '</p><span class="number">টেলিগ্রামে সাপোর্ট</span></div></a>';
-    html += '</div>';
-    html += '<div class="footer-panel"><div class="footer-title">Our Mobile App</div>';
-    html += '<p class="footer-copy">KBD TopUp অ্যাপটি হোম স্ক্রিনে ইনস্টল করুন — দ্রুত টপ-আপ, নোটিফিকেশন ও অফার।</p>';
-    html += '<a class="app-badge" href="/" onclick="installApp(); return false;"><img src="/images/icon-192.jpg" alt="KBD TopUp"><span><b>KBD TopUp</b><small>মোবাইল অ্যাপ ইনস্টল করুন</small></span></a>';
     html += '</div>';
     html += '</div>';
     html += '<div class="footer-panel"><div class="footer-title">গুরুত্বপূর্ণ লিংক</div>';
@@ -415,13 +421,23 @@ var BN_ITEMS = [
   { href: 'cart.html', key: 'cart', label: 'কার্ট', center: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg>' },
   { href: 'account.html', key: 'profile', label: 'অ্যাকাউন্ট', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>' }
 ];
+/* Bottom nav when logged in (old site, video): হোম / আমার অর্ডার /
+ * অ্যাড মানি (centre +) / ওয়ালেট / প্রোফাইল. Guests keep BN_ITEMS. */
+var BN_ITEMS_LOGGED = [
+  { href: 'index.html', key: 'home', label: 'হোম', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>' },
+  { href: 'orders.html', key: 'orders', label: 'আমার অর্ডার', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4L7.55 4.24"></path><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>' },
+  { href: 'addmoney.html', key: 'addmoney', label: 'অ্যাড মানি', center: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' },
+  { href: 'account.html', key: 'wallet', label: 'ওয়ালেট', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>' },
+  { href: 'account.html', key: 'profile', label: 'প্রোফাইল', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>' }
+];
 function renderBottomNav(activeKey) {
   var host = document.getElementById('bottom-nav');
   if (!host) { return; }
+  var items = getToken() ? BN_ITEMS_LOGGED : BN_ITEMS;
   var html = '<div class="bottom-nav-in">';
   var i;
-  for (i = 0; i < BN_ITEMS.length; i++) {
-    var it = BN_ITEMS[i];
+  for (i = 0; i < items.length; i++) {
+    var it = items[i];
     var act = (it.key === activeKey) ? ' active' : '';
     if (it.center) {
       html += '<div class="bn-center"><a href="' + it.href + '" class="' + act + '"><span class="bn-circle">' + it.icon + '</span><span>' + it.label + '</span></a></div>';
@@ -432,12 +448,38 @@ function renderBottomNav(activeKey) {
   html += '</div>';
   host.innerHTML = html;
 }
+/* Floating support FAB (old site, video): headphones button that expands
+ * to Messenger / WhatsApp / Telegram + close. */
+function renderSupportFab() {
+  if (document.getElementById('support-fab')) { return; }
+  api('GET', '/api/settings').then(function (d) {
+    var s = (d && d.settings) || {};
+    var wa = s.whatsapp || 'https://wa.me/8801817850826';
+    var tg = s.telegram || 'https://t.me/crackffpanel';
+    var msgr = s.messenger || 'https://t.me/khelobangladesh_live';
+    var box = document.createElement('div');
+    box.id = 'support-fab';
+    box.className = 'support-fab';
+    box.innerHTML = '<a class="fab-item fab-msg" href="' + esc(msgr) + '" target="_blank" rel="noopener" aria-label="Messenger">💬</a>'
+      + '<a class="fab-item fab-wa" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="WhatsApp">✆</a>'
+      + '<a class="fab-item fab-tg" href="' + esc(tg) + '" target="_blank" rel="noopener" aria-label="Telegram">✈</a>'
+      + '<button class="fab-main" id="fab-main-btn" type="button" aria-label="সাপোর্ট">🎧</button>';
+    document.body.appendChild(box);
+    document.getElementById('fab-main-btn').onclick = function () {
+      var open = box.className.indexOf('open') !== -1;
+      box.className = open ? 'support-fab' : 'support-fab open';
+      this.textContent = open ? '🎧' : '✕';
+      this.className = open ? 'fab-main' : 'fab-main open';
+    };
+  });
+}
 function initPage(bottomKey) {
   captureRef();
   registerServiceWorker();
   renderHeader();
   renderFooter();
   renderBottomNav(bottomKey || 'home');
+  renderSupportFab();
 }
 /* Load the notice ticker from settings + notices. Host element id="ticker". */
 function loadTicker() {

@@ -23,34 +23,15 @@
     <div class="banner-dots" id="banner-dots"></div>
   </div>
 
-  <div class="chips" id="cat-chips"></div>
   <div class="msg" id="home-msg"></div>
   <div id="product-list"></div>
-
-  <div class="section" id="spin-promo-wrap">
-    <a class="spin-promo" href="account.html#spin-wheel">
-      <span class="spin-promo-ico">🎡</span>
-      <span><b>লাকি স্পিন</b><small>প্রতিদিন একবার ফ্রি স্পিন করুন — কয়েন ও বিশেষ অফার মূল্য জিতুন!</small></span>
-      <span class="spin-promo-go">স্পিন করুন →</span>
-    </a>
-  </div>
-
-  <div class="section" id="recent-wrap" style="display:none">
-    <h2 class="section-title">সর্বশেষ অর্ডার</h2>
-    <div id="recent-orders"></div>
-  </div>
 
   <div class="section" id="lb-all"></div>
   <div class="section" id="lb-monthly"></div>
 
-  <div class="section app-section" id="app-section">
-    <h2 class="section-title">Our Mobile App</h2>
-    <p class="page-sub">KBD TopUp অ্যাপটি আপনার ফোনে ইনস্টল করুন — হোম স্ক্রিন থেকে দ্রুত টপ-আপ করুন, নোটিফিকেশন ও অফার পান।</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
-      <a class="app-badge play-badge" href="/" onclick="installApp(); return false;" aria-label="Get it on Google Play"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#00D9FF" d="M3.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l.1.1 9.3-9.3v-.2L3.7 2.2l-.1.1z"/><path fill="#FFCE00" d="M16.4 8.6 13 12l3.4 3.4 4.1-2.3c1.2-.7 1.2-2.4 0-3.1l-4.1-2.4z"/><path fill="#FF3A44" d="M16.4 15.4 13 12 3.6 21.7c.4.4 1 .5 1.7.1l11.1-6.4z"/><path fill="#00F076" d="M16.4 8.6 5.3 2.1c-.7-.4-1.3-.3-1.7.1L13 12l3.4-3.4z"/></svg><span><small>GET IT ON</small><b>Google Play</b></span></a>
-      <button class="btn" type="button" onclick="installApp()">অ্যাপ ইনস্টল করুন</button>
-    </div>
-    <p class="hint" style="margin-top:10px">ইনস্টল বোতামে চাপ দিলে কিছু না হলে ব্রাউজারের মেনু থেকে “Add to Home Screen” / “হোম স্ক্রিনে যোগ করুন” চাপুন।</p>
+  <div class="section" id="recent-wrap" style="display:none">
+    <h2 class="section-title">সর্বশেষ অর্ডার</h2>
+    <div id="recent-orders"></div>
   </div>
 </main>
 
@@ -62,7 +43,6 @@ initPage('home');
 loadTicker();
 var allProducts = [];
 var allCategories = [];
-var activeCat = 0;
 var CAT_ORDER = ['FF UID TopUp', 'FF Special Offer', 'Tik Tok', 'Instagram', 'Facebook', 'YouTube', 'Telegram', 'Subscriptions'];
 var banners = [{ image: '/images/banner-1.jpg', link: '' }, { image: '/images/banner-2.jpg', link: '' }, { image: '/images/banner-3.jpg', link: '' }];
 var bannerIdx = 0;
@@ -156,23 +136,10 @@ function cardHtml(p) {
   var html = '<div class="product-card" onclick="goProduct(\'' + esc(String(p.id)) + '\')">' + hot;
   html += thumbHtml(p);
   html += '<h3>' + esc(p.name) + '</h3>';
-  html += cardPriceHtml(p);
   html += '</div>';
   return html;
 }
 function goProduct(id) { window.location.href = 'product.html?id=' + encodeURIComponent(id); }
-
-function renderChips() {
-  var host = document.getElementById('cat-chips');
-  var html = '<button class="chip' + (activeCat === 0 ? ' active' : '') + '" onclick="setCat(0)">সবগুলো</button>';
-  var i;
-  for (i = 0; i < allCategories.length; i++) {
-    var c = allCategories[i];
-    html += '<button class="chip' + (String(activeCat) === String(c.id) ? ' active' : '') + '" onclick="setCat(' + c.id + ')">' + esc(c.name) + '</button>';
-  }
-  host.innerHTML = html;
-}
-function setCat(id) { activeCat = id; renderChips(); renderProducts(); }
 
 function renderProducts() {
   var host = document.getElementById('product-list');
@@ -181,7 +148,8 @@ function renderProducts() {
   var i, p;
   for (i = 0; i < allProducts.length; i++) {
     p = allProducts[i];
-    if (activeCat !== 0 && String(p.category_id) !== String(activeCat)) { continue; }
+    /* Old site: Shop products (69, 74) are orphaned — not on the homepage. */
+    if (String(p.category_id) === '7') { continue; }
     var key = p.category || 'অন্যান্য';
     if (!groups[key]) { groups[key] = []; order.push(key); }
     groups[key].push(p);
@@ -217,7 +185,6 @@ api('GET', '/api/products').then(function (d) {
   }
   allProducts = d.products || [];
   allCategories = d.categories || [];
-  renderChips();
   renderProducts();
 });
 

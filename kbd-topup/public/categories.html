@@ -41,18 +41,11 @@ api('GET', '/api/products').then(function (d) {
     if (ib === -1) { ib = 99; }
     return ia - ib;
   });
-  var counts = {};
-  var i;
-  for (i = 0; i < (d.products || []).length; i++) {
-    var p = d.products[i];
-    counts[p.category_id] = (counts[p.category_id] || 0) + 1;
-  }
   var html = '';
   for (i = 0; i < cats.length; i++) {
     var c = cats[i];
-    var n = counts[c.id] || 0;
     html += '<div class="cat-card" onclick="window.location.href=\'category.html?id=' + c.id + '\'">'
-      + '<h3>' + esc(c.name) + '</h3><p>' + n + 'টি প্রোডাক্ট</p></div>';
+      + '<h3>' + esc(c.name) + '</h3></div>';
   }
   document.getElementById('cat-grid').innerHTML = html;
 });

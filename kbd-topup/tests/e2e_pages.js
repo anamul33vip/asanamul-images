@@ -169,27 +169,34 @@ async function main() {
   check('ticker more-link points to notice.html', appJs.status === 200 && appJs.text.indexOf('notice-more" href="notice.html"') !== -1, 'got ' + appJs.status);
   check('app.js has coin card helpers', appJs.status === 200 && appJs.text.indexOf('minPackCoins') !== -1 && appJs.text.indexOf('cardPriceHtml') !== -1 && appJs.text.indexOf('fmtCoins') !== -1, 'got ' + appJs.status);
   var ixHtml = await req('GET', '/index.html');
-  check('index card uses cardPriceHtml', ixHtml.status === 200 && ixHtml.text.indexOf('cardPriceHtml(p)') !== -1, 'got ' + ixHtml.status);
+  check('index card has no price line (old site: image + name only)', ixHtml.status === 200 && ixHtml.text.indexOf('cardPriceHtml(p)') === -1, 'got ' + ixHtml.status);
   var catHtml = await req('GET', '/category.html');
-  check('category card uses cardPriceHtml', catHtml.status === 200 && catHtml.text.indexOf('cardPriceHtml(items[i])') !== -1, 'got ' + catHtml.status);
+  check('category card has no price line (old site: image + name only)', catHtml.status === 200 && catHtml.text.indexOf('cardPriceHtml(items[i])') === -1, 'got ' + catHtml.status);
   var srHtml = await req('GET', '/search.html');
-  check('search card uses cardPriceHtml', srHtml.status === 200 && srHtml.text.indexOf('cardPriceHtml(p)') !== -1, 'got ' + srHtml.status);
+  check('search card has no price line (old site: image + name only)', srHtml.status === 200 && srHtml.text.indexOf('cardPriceHtml(p)') === -1, 'got ' + srHtml.status);
 
   /* lucky spin wheel + Our Mobile App section (static markup checks) */
-  check('index.html: lucky spin promo card', ixHtml.status === 200 && ixHtml.text.indexOf('লাকি স্পিন') !== -1 && ixHtml.text.indexOf('account.html#spin-wheel') !== -1, 'got ' + ixHtml.status);
-  check('index.html: Our Mobile App section + install button', ixHtml.status === 200 && ixHtml.text.indexOf('Our Mobile App') !== -1 && ixHtml.text.indexOf('অ্যাপ ইনস্টল করুন') !== -1 && ixHtml.text.indexOf('installApp()') !== -1, 'got ' + ixHtml.status);
+  check('index.html: no spin promo card (old homepage has none)', ixHtml.status === 200 && ixHtml.text.indexOf('spin-promo') === -1 && ixHtml.text.indexOf('account.html#spin-wheel') === -1, 'got ' + ixHtml.status);
+  check('index.html: no Our Mobile App section (old homepage has none)', ixHtml.status === 200 && ixHtml.text.indexOf('id="app-section"') === -1, 'got ' + ixHtml.status);
+  check('index.html: section order products -> Top Ranked -> Monthly -> latest orders', ixHtml.status === 200 && ixHtml.text.indexOf('id="product-list"') !== -1 && ixHtml.text.indexOf('id="product-list"') < ixHtml.text.indexOf('id="lb-all"') && ixHtml.text.indexOf('id="lb-all"') < ixHtml.text.indexOf('id="lb-monthly"') && ixHtml.text.indexOf('id="lb-monthly"') < ixHtml.text.indexOf('id="recent-wrap"'), 'got ' + ixHtml.status);
   check('app.js: footer Our Mobile App panel', appJs.status === 200 && appJs.text.indexOf('Our Mobile App') !== -1 && appJs.text.indexOf('installApp') !== -1, 'got ' + appJs.status);
   var accHtml = await req('GET', '/account.html');
   check('account.html: spin wheel section + canvas + history', accHtml.status === 200 && accHtml.text.indexOf('id="spin-wheel"') !== -1 && accHtml.text.indexOf('wheel-canvas') !== -1 && accHtml.text.indexOf('স্পিন হিস্টোরি') !== -1, 'got ' + accHtml.status);
   check('account.html: spin history wiring + old strings', accHtml.status === 200 && accHtml.text.indexOf('/api/spin/status') !== -1 && accHtml.text.indexOf('spin-history') !== -1 && accHtml.text.indexOf('জিতেননি') !== -1 && accHtml.text.indexOf('আপনি জিতেছেন!') !== -1 && accHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1, 'got ' + accHtml.status);
+  check('account.html: profile sections (support PIN, Bonus & Level, Top-up & Spending)', accHtml.status === 200 && accHtml.text.indexOf('সাপোর্ট পিন') !== -1 && accHtml.text.indexOf('My Bonus') !== -1 && accHtml.text.indexOf('Your Top-up') !== -1 && accHtml.text.indexOf('profile-tabs') !== -1 && accHtml.text.indexOf('level-cards') !== -1 && accHtml.text.indexOf('support-pin') !== -1, 'got ' + accHtml.status);
   var pdHtml = await req('GET', '/product.html');
   check('product.html: spin offer box + strings', pdHtml.status === 200 && pdHtml.text.indexOf('id="offer-box"') !== -1 && pdHtml.text.indexOf('আপনি জিতেছেন!') !== -1 && pdHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1 && pdHtml.text.indexOf('/api/spin/status') !== -1, 'got ' + pdHtml.status);
   /* Instant Pay TrxID gateway (video flow): pay page + method cards */
   var payHtml = await req('GET', '/pay.html');
   check('pay.html: gateway page markup (mobile banking, TrxID, Verify)', payHtml.status === 200 && payHtml.text.indexOf('মোবাইল ব্যাংকিং') !== -1 && payHtml.text.indexOf('ট্রানজেকশন আইডি') !== -1 && payHtml.text.indexOf('ভেরিফাই') !== -1 && payHtml.text.indexOf('/api/pay/verify') !== -1 && payHtml.text.indexOf('/api/pay/order') !== -1 && payHtml.text.indexOf('পে করুন') !== -1 && payHtml.text.indexOf('নগদ') !== -1 && payHtml.text.indexOf('বিকাশ') !== -1 && payHtml.text.indexOf('রকেট') !== -1, 'got ' + payHtml.status);
+  check('pay.html: gateway chrome (standalone top bar, tiles, coloured detail, sticky pay bar)', payHtml.status === 200 && payHtml.text.indexOf('gw-top') !== -1 && payHtml.text.indexOf('gw-tiles') !== -1 && payHtml.text.indexOf('gw-detail') !== -1 && payHtml.text.indexOf('gw-paybar') !== -1 && payHtml.text.indexOf('id="site-header"') === -1 && payHtml.text.indexOf('id="bottom-nav"') === -1 && payHtml.text.indexOf('id="site-footer"') === -1, 'got ' + payHtml.status);
   check('product.html: pay method cards (Wallet / INSTANT PAY)', pdHtml.status === 200 && pdHtml.text.indexOf('pay-card') !== -1 && pdHtml.text.indexOf('INSTANT PAY') !== -1 && pdHtml.text.indexOf('ওয়ালেট') !== -1 && pdHtml.text.indexOf('pay_url') !== -1, 'got ' + pdHtml.status);
   var amHtml = await req('GET', '/addmoney.html');
   check('addmoney.html: limits 10-50000', amHtml.status === 200 && amHtml.text.indexOf('১০ - ৫০০০০') !== -1 && amHtml.text.indexOf('min="10"') !== -1 && amHtml.text.indexOf('max="50000"') !== -1, 'got ' + amHtml.status);
+  check('addmoney.html: old hints (min 10 / max 50000, fee note, video embed, NPR, stepped)', amHtml.status === 200 && amHtml.text.indexOf('সর্বনিম্ন ৳১০, সর্বোচ্চ ৳৫০,০০০') !== -1 && amHtml.text.indexOf('ফি প্রযোজ্য') !== -1 && amHtml.text.indexOf('youtube.com/embed/JeG9JSmOmDs') !== -1 && amHtml.text.indexOf('ঠিক আছে, এগিয়ে যান') !== -1 && amHtml.text.indexOf('eSewa') !== -1 && amHtml.text.indexOf('শীঘ্রই আসছে') !== -1, 'got ' + amHtml.status);
+  var prodList = await req('GET', '/api/products');
+  var cat3 = ((prodList.body && prodList.body.products) || []).filter(function (p) { return String(p.category_id) === '3'; });
+  check('product order: FF UID TopUp starts 72, 41, 43, 30, 45, 42 (old site order)', prodList.status === 200 && cat3.length >= 6 && String(cat3[0].id) === '72' && String(cat3[1].id) === '41' && String(cat3[2].id) === '43' && String(cat3[3].id) === '30' && String(cat3[4].id) === '45' && String(cat3[5].id) === '42', 'got ' + cat3.map(function (p) { return p.id; }).join(','));
   var cssTxt2 = await req('GET', '/style.css');
   check('style.css: pay-card styles', cssTxt2.status === 200 && cssTxt2.text.indexOf('.pay-card') !== -1 && cssTxt2.text.indexOf('.pay-grid') !== -1, 'got ' + cssTxt2.status);
   var ctHtml = await req('GET', '/cart.html');

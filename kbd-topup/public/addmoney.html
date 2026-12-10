@@ -19,30 +19,39 @@
   <p class="page-sub">সুরক্ষিত পেমেন্টের মাধ্যমে আপনার ওয়ালেট রিচার্জ করুন</p>
   <div class="msg" id="msg"></div>
 
-  <div class="box-form" style="padding:18px">
+  <div class="box-form" style="padding:18px" id="am-step1">
     <h3 class="font-primary">ওয়ালেটে টাকা যোগ করুন</h3>
     <p class="page-sub">কত টাকা যোগ করবেন?</p>
     <div class="field">
       <label for="amount">পরিমাণ (৳)</label>
       <input type="number" id="amount" placeholder="১০ - ৫০০০০" min="10" max="50000">
-      <div class="hint">সর্বনিম্ন ৫০, সর্বোচ্চ ২৫০০০</div>
+      <div class="hint">সর্বনিম্ন ৳১০, সর্বোচ্চ ৳৫০,০০০</div>
+      <div class="hint">ফি প্রযোজ্য - আপনি জমা পাবেন</div>
     </div>
     <p class="page-sub" style="margin-top:14px">কিভাবে টাকা যোগ করবেন — ভিডিওটি দেখে সহজে টাকা যোগ করুন</p>
-    <p><a href="https://youtu.be/JeG9JSmOmDs" target="_blank" rel="noopener">টিউটোরিয়াল ভিডিও দেখুন ▶</a></p>
-    <h3 class="font-primary" style="margin-top:16px">পেমেন্ট মেথড নির্বাচন করুন</h3>
+    <div class="footer-video" style="padding:0"><div class="fv-in"><iframe src="https://www.youtube.com/embed/JeG9JSmOmDs" title="কিভাবে টাকা যোগ করবেন" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div></div>
+    <button class="btn block" id="am-next-btn" type="button" style="margin-top:14px">ঠিক আছে, এগিয়ে যান</button>
+  </div>
+
+  <div class="box-form" style="padding:18px;display:none" id="am-step2">
+    <button class="btn small ghost" id="am-back-btn" type="button">← ফিরে যান</button>
+    <h3 class="font-primary" style="margin-top:10px">পেমেন্ট মেথড নির্বাচন করুন</h3>
     <div class="pay-box" id="pay-box"><p class="page-sub">লোড হচ্ছে...</p></div>
     <p class="hint" style="color:#64748b;font-size:13px;margin-top:10px">টাকা পাঠানোর পর নিচের তথ্য দিন — মিলে গেলে সাথে সাথে ওয়ালেটে যোগ হবে।</p>
   </div>
 
-  <div class="card form" style="max-width:560px">
+  <div class="card form" style="max-width:560px;display:none" id="dep-form-card">
     <h3 class="font-primary">ডিপোজিট জমা দিন</h3>
     <div class="field">
       <label for="provider">পেমেন্ট মেথড নির্বাচন করুন</label>
       <select id="provider">
-        <option value="bkash">bKash</option>
-        <option value="nagad">Nagad</option>
-        <option value="rocket">Rocket</option>
+        <option value="bkash">বিকাশ (BDT)</option>
+        <option value="nagad">নগদ (BDT)</option>
+        <option value="rocket">রকেট (BDT)</option>
         <option value="binance">Binance USDT</option>
+        <option disabled>eSewa (NPR) — শীঘ্রই আসছে</option>
+        <option disabled>Khalti (NPR) — শীঘ্রই আসছে</option>
+        <option disabled>Fonepay (NPR) — শীঘ্রই আসছে</option>
       </select>
     </div>
     <div class="field" id="send-to-wrap">
@@ -110,6 +119,7 @@ api('GET', '/api/settings').then(function (d) {
   host.innerHTML = payItem('bKash', 'bkash', s.bkash || '')
     + payItem('Nagad', 'nagad', s.nagad || '')
     + payItem('Rocket', 'rocket', s.rocket || '')
+    + '<div class="pay-item"><div class="pname">eSewa / Khalti / Fonepay (NPR)</div><div class="pnum">শীঘ্রই আসছে</div></div>'
     + (s.binance_address ? payItem('Binance USDT', 'binance', s.binance_address) : '');
   updateSendTo();
 });
@@ -166,6 +176,21 @@ function loadDeposits() {
   });
 }
 loadDeposits();
+
+/* Stepped Add Money (old site): Step 1 = amount + tutorial, Step 2 = method + TrxID. */
+document.getElementById('am-next-btn').onclick = function () {
+  var amount = parseInt(document.getElementById('amount').value, 10);
+  if (isNaN(amount) || amount < 10 || amount > 50000) { showMsg(msgEl, 'অ্যামাউন্ট ৳১০ থেকে ৳৫০০০০-এর মধ্যে হতে হবে', 'err'); return; }
+  document.getElementById('am-step1').style.display = 'none';
+  document.getElementById('am-step2').style.display = '';
+  document.getElementById('dep-form-card').style.display = '';
+  window.scrollTo(0, 0);
+};
+document.getElementById('am-back-btn').onclick = function () {
+  document.getElementById('am-step1').style.display = '';
+  document.getElementById('am-step2').style.display = 'none';
+  document.getElementById('dep-form-card').style.display = 'none';
+};
 
 var pollTimer = null;
 function showVerify(state, text) {

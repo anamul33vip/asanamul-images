@@ -47,8 +47,7 @@ function doSearch(q) {
     for (i = 0; i < list.length; i++) {
       var p = list[i];
       html += '<div class="product-card" onclick="window.location.href=\'product.html?id=' + encodeURIComponent(p.id) + '\'">'
-        + thumbHtml(p) + '<h3>' + esc(p.name) + '</h3>'
-        + cardPriceHtml(p) + '</div>';
+        + thumbHtml(p) + '<h3>' + esc(p.name) + '</h3></div>';
     }
     host.innerHTML = html;
   });

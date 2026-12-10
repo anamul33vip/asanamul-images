@@ -50,7 +50,7 @@ if (!cid) {
     }
     document.getElementById('cat-name').textContent = name || 'ক্যাটাগরি';
     document.title = (name || 'ক্যাটাগরি') + ' — KBD TopUp';
-    document.getElementById('cat-sub').textContent = items.length ? items.length + 'টি প্রোডাক্ট' : '';
+    document.getElementById('cat-sub').textContent = '';
     if (!items.length) {
       host.innerHTML = '<div class="empty">এই ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট নেই।</div>';
       return;
@@ -59,8 +59,7 @@ if (!cid) {
     for (i = 0; i < items.length; i++) {
       var hot = (String(items[i].id) === '72') ? '<div class="hot-badge">Hot</div>' : '';
       html += '<div class="product-card" onclick="window.location.href=\'product.html?id=' + encodeURIComponent(items[i].id) + '\'">' + hot
-        + thumbHtml(items[i]) + '<h3>' + esc(items[i].name) + '</h3>'
-        + cardPriceHtml(items[i]) + '</div>';
+        + thumbHtml(items[i]) + '<h3>' + esc(items[i].name) + '</h3></div>';
     }
     host.innerHTML = html;
   });

@@ -15,24 +15,67 @@
 <body>
 <header class="site" id="site-header"></header>
 <main class="container">
-  <h1 class="page-title font-primary">আমার প্রোফাইল</h1>
-  <p class="page-sub">ওয়ালেট, লেনদেন ও পাসওয়ার্ড</p>
   <div class="msg" id="msg"></div>
 
-  <div class="two-col">
-    <div class="card" id="profile-card">
-      <h3 class="font-primary">প্রোফাইল</h3>
-      <div id="profile-box"><p class="page-sub">লোড হচ্ছে...</p></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <a class="btn small gold" href="addmoney.html">অ্যাড মানি</a>
-        <a class="btn small" href="orders.html">আমার অর্ডার</a>
-        <a class="btn small ghost" href="level.html">আমার লেভেল</a>
-        <a class="btn small ghost" href="refer.html">রেফার করুন</a>
-        <a class="btn small ghost" href="shop-orders.html">শপ অর্ডার</a>
-        <a class="btn small ghost" href="address.html">আমার ঠিকানা</a>
-        <button class="btn small danger" id="logout-btn">লগআউট</button>
+  <div class="card" style="margin-bottom:14px">
+    <div id="profile-box"><p class="page-sub">লোড হচ্ছে...</p></div>
+  </div>
+
+  <div class="profile-stats" id="profile-stats" style="margin-bottom:14px"></div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary">সাপোর্ট পিন</h3>
+    <p class="page-sub">ইনভাইট বা সাপোর্টের জন্য আপনার রেফারেল কোড শেয়ার করুন।</p>
+    <div class="pin-box"><div class="pin-val" id="support-pin">—</div><button class="pin-copy" id="pin-copy-btn" type="button" aria-label="কপি করুন">⧉</button></div>
+  </div>
+
+  <div class="profile-tabs" style="margin-bottom:14px">
+    <a href="orders.html">অর্ডার</a>
+    <a href="addmoney.html">অ্যাড মানি</a>
+    <a href="refer.html">রেফারেল</a>
+    <a href="account.html#spin-history">স্পিন হিস্টোরি</a>
+    <a href="account.html" class="active">প্রোফাইল</a>
+  </div>
+
+  <div class="bonus-banner" style="margin-bottom:12px">
+    <h2>My Bonus &amp; Level</h2>
+    <span class="cur-pill">♛ CURRENT LEVEL <span id="cur-level-name">Bronze</span></span>
+  </div>
+  <div class="level-cards" id="level-cards" style="margin-bottom:14px"></div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary">Your Top-up &amp; Spending</h3>
+    <div class="spending-cards" id="spending-cards"></div>
+  </div>
+
+  <section class="section" id="spin-wheel">
+    <h2 class="section-title">🎡 লাকি স্পিন</h2>
+    <p class="page-sub">প্রতিদিন একবার ফ্রি স্পিন — কয়েন বা বিশেষ অফার মূল্য জিতুন!</p>
+    <div class="card wheel-card">
+      <div class="wheel-wrap">
+        <div class="wheel-pointer">▼</div>
+        <canvas id="wheel-canvas" width="300" height="300"></canvas>
+        <button class="btn wheel-center" id="wheel-spin-btn" type="button">স্পিন</button>
       </div>
+      <div class="msg" id="wheel-msg"></div>
+      <div id="wheel-offer"></div>
     </div>
+    <div class="card" style="margin-top:14px">
+      <h3 class="font-primary">স্পিন হিস্টোরি</h3>
+      <div id="spin-history"><p class="page-sub">লোড হচ্ছে...</p></div>
+    </div>
+  </section>
+
+  <div class="section" id="lb-all"></div>
+  <div class="section" id="lb-monthly"></div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary">টেলিগ্রাম কানেক্ট</h3>
+    <p class="page-sub">অর্ডার আপডেট ও অফার পেতে আমাদের টেলিগ্রাম চ্যানেলে যুক্ত হোন।</p>
+    <a class="btn" id="tg-connect-btn" href="https://t.me/khelobangladesh_live" target="_blank" rel="noopener">টেলিগ্রামে যুক্ত হোন</a>
+  </div>
+
+  <div class="two-col">
 
     <div class="card">
       <h3 class="font-primary">কয়েন</h3>
@@ -64,28 +107,16 @@
     </div>
   </div>
 
-  <section class="section" id="spin-wheel">
-    <h2 class="section-title">🎡 লাকি স্পিন</h2>
-    <p class="page-sub">প্রতিদিন একবার ফ্রি স্পিন — কয়েন বা বিশেষ অফার মূল্য জিতুন!</p>
-    <div class="card wheel-card">
-      <div class="wheel-wrap">
-        <div class="wheel-pointer">▼</div>
-        <canvas id="wheel-canvas" width="300" height="300"></canvas>
-        <button class="btn wheel-center" id="wheel-spin-btn" type="button">স্পিন</button>
-      </div>
-      <div class="msg" id="wheel-msg"></div>
-      <div id="wheel-offer"></div>
-    </div>
-    <div class="card" style="margin-top:14px">
-      <h3 class="font-primary">স্পিন হিস্টোরি</h3>
-      <div id="spin-history"><p class="page-sub">লোড হচ্ছে...</p></div>
-    </div>
-  </section>
-
   <section class="section">
     <h2 class="section-title">ওয়ালেট লেনদেন</h2>
     <div id="tx-list"><p class="page-sub">লোড হচ্ছে...</p></div>
   </section>
+
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+    <a class="btn small ghost" href="shop-orders.html">শপ অর্ডার</a>
+    <a class="btn small ghost" href="address.html">আমার ঠিকানা</a>
+    <button class="btn small danger" id="logout-btn">লগআউট</button>
+  </div>
 </main>
 <footer class="site-footer" id="site-footer"></footer>
 <nav class="bottom-nav" id="bottom-nav"></nav>
@@ -114,15 +145,34 @@ function loadProfile() {
       return;
     }
     var u = d.user;
-    var html = '<p><b>নাম:</b> ' + esc(u.name) + '</p>';
-    if (u.phone) { html += '<p><b>মোবাইল:</b> ' + esc(u.phone) + '</p>'; }
-    if (u.email) { html += '<p><b>ইমেইল:</b> ' + esc(u.email) + '</p>'; }
-    html += '<p><b>ওয়ালেট ব্যালেন্স:</b> <span style="color:#00008b;font-weight:800;font-size:19px">' + fmtTk(u.wallet) + '</span></p>'
-      + '<p><b>কয়েন:</b> <span style="font-weight:800">' + (u.coins || 0) + ' কয়েন</span></p>'
-      + '<p><b>লেভেল:</b> ' + (d.level ? '<span class="lb-tier">' + esc(d.level.name) + '</span> (' + d.level.bonus + '% বোনাস)' : 'এখনো কোনো লেভেল নেই — ৳২,০০০ খরচ করলে Bronze') + '</p>'
-      + '<p><b>মোট খরচ:</b> ' + fmtTk(d.lifetime_spend || 0) + '</p>'
-      + '<p><b>মোট ডিপোজিট:</b> ' + (d.deposits || 0) + ' টি &nbsp; <b>মোট অর্ডার:</b> ' + (d.orders || 0) + ' টি</p>';
-    document.getElementById('profile-box').innerHTML = html;
+    /* Old site: Bronze is the starting level — shown even at ৳0. */
+    var curLevel = (d.level && d.level.name) || 'Bronze';
+    document.getElementById('profile-box').innerHTML = '<h2 style="font-size:22px;color:#020617">' + esc(u.name) + '</h2>'
+      + (u.email ? '<p class="page-sub">' + esc(u.email) + '</p>' : '')
+      + '<span class="level-pill">♛ ' + esc(curLevel) + '</span>';
+    document.getElementById('profile-stats').innerHTML =
+      '<div class="profile-stat"><div class="ps-label">ওয়ালেট ব্যালেন্স</div><div class="ps-val blue">TK ' + (u.wallet || 0) + '</div></div>'
+      + '<div class="profile-stat"><div class="ps-label">বর্তমান আয় ব্যালেন্স</div><div class="ps-val">TK ' + (d.income_balance || 0) + '</div></div>'
+      + '<div class="profile-stat"><div class="ps-label">মোট অর্ডার</div><div class="ps-val">' + (d.orders || 0) + '</div></div>'
+      + '<div class="profile-stat"><div class="ps-label">বর্তমান কয়েন</div><div class="ps-val">' + (u.coins || 0) + '</div></div>';
+    document.getElementById('support-pin').textContent = d.support_pin || '—';
+    document.getElementById('cur-level-name').textContent = curLevel;
+    var levels = d.levels || [];
+    var html = '';
+    var i;
+    for (i = 0; i < levels.length; i++) {
+      var lv = levels[i];
+      var cur = (d.level && String(lv.name) === String(d.level.name)) || (!d.level && i === 0);
+      html += '<div class="level-card' + (cur ? ' current' : '') + '"><div class="lv-ico">♛</div>'
+        + '<div class="lv-num">Lv.' + (i + 1) + '</div>'
+        + '<div class="lv-amt">' + fmtTk(lv.amount) + '</div>'
+        + '<div class="lv-name">' + esc(lv.name) + '</div>'
+        + '<div class="lv-bonus">+' + lv.bonus + '%</div></div>';
+    }
+    document.getElementById('level-cards').innerHTML = html;
+    document.getElementById('spending-cards').innerHTML =
+      '<div class="spending-card"><div class="sp-ico">💰</div><div><div class="sp-label">Total Top-up</div><div class="sp-val">' + fmtTk(d.total_topup || 0) + '</div></div></div>'
+      + '<div class="spending-card"><div class="sp-ico">🧾</div><div><div class="sp-label">Total Spent</div><div class="sp-val">' + fmtTk(d.lifetime_spend || 0) + '</div></div></div>';
     document.getElementById('coins-box').innerHTML = '<p><b>আপনার কয়েন:</b> <span style="font-weight:800;font-size:19px">' + (u.coins || 0) + '</span></p>'
       + '<p class="page-sub">প্রতিদিন ডেইলি ক্লেইমে ৫০ কয়েন, ফ্রি স্পিনে ০–৫০০ কয়েন বা বিশেষ অফার মূল্য জিতুন। ৫,০০০ কয়েন = ৳৫০ ওয়ালেট।</p>';
   });
@@ -153,12 +203,31 @@ function loadTx() {
 loadProfile();
 loadTx();
 loadWheel();
+loadLeaderboardCard('lb-all', 'all', 'Top Ranked Users', 'Highest spenders on this shop', 'leaderboard.html');
+loadLeaderboardCard('lb-monthly', 'monthly', 'Monthly Leaderboard', 'Top spenders this month', 'leaderboard.html?period=monthly');
 if (window.location.hash === '#spin-wheel') {
   var sw = document.getElementById('spin-wheel');
   if (sw && sw.scrollIntoView) { setTimeout(function () { sw.scrollIntoView(); }, 300); }
 }
 
 var coinMsgEl = document.getElementById('coin-msg');
+document.getElementById('pin-copy-btn').onclick = function () {
+  var pin = document.getElementById('support-pin').textContent;
+  if (!pin || pin === '—') { return; }
+  var done = function () { toast('সাপোর্ট পিন কপি হয়েছে'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(pin).then(done, function () { fallbackCopyPin(pin, done); });
+  } else { fallbackCopyPin(pin, done); }
+};
+function fallbackCopyPin(text, done) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  done();
+}
 document.getElementById('daily-btn').onclick = function () {
   hideMsg(coinMsgEl);
   apiUser('POST', '/api/daily-claim', {}).then(function (d) {

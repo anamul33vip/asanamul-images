@@ -6,15 +6,15 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   font-family: 'Work Sans', Inter, system-ui, sans-serif;
-  background: #f8fafc;
+  background: #f1f5f9;
   color: #020617;
   min-height: 100vh;
   line-height: 1.6;
   overflow-x: hidden;
 }
 h1, h2, h3, h4, .font-primary, .brand-text, .pack-label, .section-title {
-  font-family: 'Bree Serif', serif;
-  font-weight: 400;
+  font-family: 'Work Sans', Inter, system-ui, sans-serif;
+  font-weight: 700;
 }
 a { color: #00008b; text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -48,7 +48,11 @@ nav.desktop a:hover { color: #f56b01; text-decoration: none; }
 .header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .lang-pill { display: flex; align-items: center; gap: 4px; height: 36px; border: 1px solid #e2e8f0; background: #fff; border-radius: 9999px; padding: 0 8px; font-size: 12px; font-weight: 600; color: #374151; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
 .lang-pill select { border: none; background: transparent; font-size: 12px; font-weight: 600; outline: none; font-family: inherit; }
-.wallet-pill { background: #fff7ed; border: 1px solid #f56b01; color: #c2410c; font-weight: 700; padding: 6px 12px; border-radius: 9999px; font-size: 14px; white-space: nowrap; }
+.wallet-pill { display: inline-flex; align-items: center; gap: 6px; background: #eef2f7; border: none; color: #020617; font-weight: 700; padding: 0 0 0 12px; border-radius: 9999px; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.wallet-pill .wp-plus { display: inline-grid; place-items: center; width: 36px; height: 36px; background: #1d4ed8; color: #fff; font-size: 20px; font-weight: 800; line-height: 1; }
+.wallet-pill:hover { text-decoration: none; }
+.avatar-circle { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 9999px; background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; font-weight: 800; font-size: 17px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+@media (max-width: 640px) { .header-search, .lang-pill { display: none; } }
 .user-name { color: #101c49; font-weight: 600; font-size: 14px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- notice marquee ---------- */
@@ -123,7 +127,7 @@ nav.desktop a:hover { color: #f56b01; text-decoration: none; }
 .product-card:hover h3 { color: #00008b; }
 .product-card .from { text-align: center; color: #f56b01; font-weight: 700; font-size: 12px; margin-top: 2px; }
 .product-card .from small { color: #94a3b8; font-weight: 400; }
-.cat-title { font-size: 19px; color: #020617; margin: 22px 0 10px; }
+.cat-title { font-size: 24px; color: #020617; margin: 22px 0 10px; text-align: center; font-weight: 800; }
 
 /* ---------- forms ---------- */
 .form { max-width: 480px; margin: 0 auto; }
@@ -327,7 +331,7 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .app-badge small { color: #cbd5e1; font-size: 12px; }
 .sb-msgr { background: #0084ff; }
 .lb-tier { display: inline-block; font-size: 11px; font-weight: 800; color: #92400e; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 9999px; padding: 1px 8px; margin: 2px 0; }
-.pack-stock { font-size: 11px; color: #64748b; }
+.pack-stock { font-size: 11px; color: #16a34a; }
 .pack-stock.out { color: #b91c1c; font-weight: 800; }
 .pack-card.out { opacity: .55; cursor: not-allowed; }
 .pack-coins { font-size: 11px; color: #15803d; }
@@ -361,3 +365,95 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .play-badge { background: #000; }
 .play-badge small { color: #fff; font-size: 10px; letter-spacing: .08em; }
 .play-badge b { font-size: 17px; }
+
+/* ---------- old-site patterns (2026-12-10 compare pass) ---------- */
+/* Step headings: orange numbered circle + bold heading (video). */
+.step-head { display: flex; align-items: center; gap: 12px; font-size: 17px; color: #020617; font-weight: 800; }
+.step-num { flex-shrink: 0; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9999px; background: linear-gradient(135deg, #f5901f, #ee7203); color: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 4px 12px rgba(245,144,31,.35); }
+/* Chat buttons under the homepage banner (video f_001). */
+.chat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
+.chat-btn { display: flex; align-items: center; gap: 8px; border-radius: .75rem; padding: 10px 12px; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(15,23,42,.15); }
+.chat-btn:hover { text-decoration: none; filter: brightness(1.07); }
+.chat-btn small { display: block; font-size: 11px; font-weight: 500; opacity: .9; }
+.chat-btn b { display: block; font-size: 15px; line-height: 1.2; }
+.chat-btn .cb-ico { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9999px; background: rgba(255,255,255,.25); font-size: 18px; }
+.chat-wa { background: #25d366; }
+.chat-tg { background: #29a9eb; }
+.chat-ms { background: linear-gradient(135deg, #0084ff, #a855f7); }
+/* "কিভাবে অর্ডার করবেন ?" green link card after the packs (video f_005). */
+.howto-link { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-top: 1px solid #e2e8f0; color: #16a34a; font-weight: 700; font-size: 16px; }
+.howto-link:hover { text-decoration: none; background: #f0fdf4; }
+.howto-link .hl-arrow { margin-left: auto; color: #dc2626; font-size: 20px; }
+/* UID input + check button (video f_005): light blue-grey input, full-width dark-blue button. */
+.uid-input { background: #e8eef7 !important; border-color: #dbe4f0 !important; padding: 13px 14px !important; font-size: 16px !important; font-weight: 600; }
+.check-name-btn { display: block; width: 100%; background: #1d4ed8; color: #fff; border: none; border-radius: .5rem; padding: 13px 16px; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; margin-top: 10px; }
+.check-name-btn:hover { background: #1e40af; }
+/* Pay method image cards (video f_007): banner image + labels, red check ribbon. */
+.pay-card { overflow: hidden; padding: 0; position: relative; }
+.pay-card .pay-img { display: block; width: 100%; height: 86px; object-fit: cover; background: #eef2f7; }
+.pay-card .pay-cap { display: block; padding: 8px 10px 10px; text-align: center; }
+.pay-card .pay-name { display: block; font-weight: 800; color: #020617; font-size: 15px; }
+.pay-card .pay-sub { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+.pay-card .pay-sub.low { color: #dc2626; font-weight: 700; }
+.pay-ribbon { position: absolute; top: 0; left: 0; z-index: 3; width: 0; height: 0; border-style: solid; border-width: 34px 34px 0 0; border-color: #dc2626 transparent transparent transparent; }
+.pay-ribbon:after { content: "✓"; position: absolute; top: -33px; left: 4px; color: #fff; font-size: 15px; font-weight: 800; }
+/* Profile: stat cards 2x2 (video f_022). */
+.profile-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.profile-stat { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; padding: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.profile-stat .ps-label { color: #64748b; font-size: 14px; font-weight: 600; }
+.profile-stat .ps-val { font-size: 24px; font-weight: 800; color: #020617; margin-top: 4px; }
+.profile-stat .ps-val.blue { color: #1d4ed8; }
+/* Level pill (crown + name, amber). */
+.level-pill { display: inline-flex; align-items: center; gap: 6px; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-weight: 800; font-size: 14px; border-radius: 9999px; padding: 4px 14px; }
+/* Profile tab bar pill (video f_022). */
+.profile-tabs { display: flex; align-items: center; justify-content: space-around; gap: 4px; background: #fff; border: 1px solid #e2e8f0; border-radius: 9999px; padding: 8px 6px; box-shadow: 0 1px 2px rgba(15,23,42,.04); overflow-x: auto; }
+.profile-tabs a { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: #334155; font-weight: 700; font-size: 13px; padding: 4px 8px; border-radius: 9999px; }
+.profile-tabs a:hover { text-decoration: none; color: #1d4ed8; }
+.profile-tabs a.active { color: #1d4ed8; background: #eff6ff; }
+/* "My Bonus & Level" dark-blue banner. */
+.bonus-banner { background: linear-gradient(135deg, #1d4ed8, #1e1b9e); color: #fff; border-radius: .75rem; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; box-shadow: 0 8px 20px rgba(29,78,216,.3); }
+.bonus-banner h2 { font-size: 19px; color: #fff; }
+.bonus-banner .cur-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 9999px; padding: 5px 12px; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+/* Level cards row (video f_020). */
+.level-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+@media (max-width: 640px) { .level-cards { grid-template-columns: repeat(3, 1fr); } }
+.level-card { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; padding: 12px 8px; text-align: center; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.level-card.current { border-color: #f5901f; outline: 2px solid #f5901f; background: #fff7ed; }
+.level-card .lv-ico { font-size: 26px; }
+.level-card .lv-num { color: #64748b; font-size: 12px; font-weight: 700; margin-top: 4px; }
+.level-card .lv-amt { font-size: 16px; font-weight: 800; color: #020617; }
+.level-card .lv-name { font-size: 13px; font-weight: 700; color: #334155; }
+.level-card .lv-bonus { font-size: 13px; font-weight: 800; color: #b45309; margin-top: 2px; }
+.premium-badge { display: inline-block; background: #4f46e5; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .05em; border-radius: 9999px; padding: 3px 10px; }
+/* "Your Top-up & Spending" cards (video f_020). */
+.spending-cards { display: grid; gap: 10px; }
+.spending-card { display: flex; align-items: center; gap: 14px; background: #f8fafc; border: 1px solid #eef2f7; border-radius: .75rem; padding: 16px; }
+.spending-card .sp-ico { flex-shrink: 0; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 9999px; background: #e0e7ff; color: #1d4ed8; font-size: 24px; }
+.spending-card .sp-label { color: #64748b; font-size: 14px; font-weight: 600; }
+.spending-card .sp-val { font-size: 24px; font-weight: 800; color: #1d4ed8; }
+/* Support PIN box (video f_022). */
+.pin-box { display: flex; align-items: stretch; border: 1px solid #e2e8f0; border-radius: .5rem; overflow: hidden; max-width: 320px; }
+.pin-box .pin-val { flex: 1; display: grid; place-items: center; font-size: 20px; font-weight: 800; letter-spacing: 2px; background: #fff; padding: 10px; }
+.pin-box .pin-copy { background: #1d4ed8; color: #fff; border: none; padding: 0 18px; font-size: 18px; cursor: pointer; }
+/* Floating support FAB (video f_018). */
+.support-fab { position: fixed; right: 14px; bottom: 86px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+@media (min-width: 768px) { .support-fab { bottom: 20px; } }
+.fab-main { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 9999px; background: #fff; color: #1d4ed8; font-size: 26px; border: none; cursor: pointer; box-shadow: 0 8px 20px rgba(15,23,42,.25); }
+.fab-main.open { background: #1d4ed8; color: #fff; }
+.fab-item { display: none; place-items: center; width: 48px; height: 48px; border-radius: 9999px; color: #fff; font-size: 22px; box-shadow: 0 6px 16px rgba(15,23,42,.25); }
+.fab-item:hover { text-decoration: none; filter: brightness(1.1); }
+.support-fab.open .fab-item { display: grid; }
+.fab-msg { background: #0084ff; }
+.fab-wa { background: #25d366; }
+.fab-tg { background: #29a9eb; }
+/* Footer tutorial video above the dark footer (video f_024). */
+.footer-video { background: #f1f5f9; padding: 18px 0 4px; }
+.footer-video .fv-in { position: relative; width: 100%; padding-bottom: 56.25%; border-radius: .75rem; overflow: hidden; box-shadow: 0 8px 20px rgba(15,23,42,.12); background: #000; }
+.footer-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* Product hero banner (old: shared generic banner on every product page). */
+.product-hero { margin: 12px 0 4px; }
+/* Rules bullets (video f_007). */
+.rules-list p { color: #475569; font-size: 14px; margin-bottom: 8px; }
+/* Total info lines (video f_007). */
+.total-line { display: flex; align-items: flex-start; gap: 8px; color: #475569; font-size: 15px; margin-top: 6px; }
+.total-line b { color: #1d4ed8; }

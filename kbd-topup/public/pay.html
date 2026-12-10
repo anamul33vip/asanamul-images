@@ -12,57 +12,91 @@
 <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-.pay-methods { display: grid; gap: 10px; }
-.pay-method-btn { display: flex; align-items: center; justify-content: space-between; border: 1px solid #d8dee8; border-radius: .625rem; background: #fff; padding: 14px; cursor: pointer; font-family: inherit; text-align: left; }
-.pay-method-btn:hover { border-color: #f56b01; background: #fff7ed; }
-.pay-method-btn .mname { font-weight: 800; font-size: 17px; color: #020617; }
-.pay-method-btn .mname.bkash { color: #e2136e; }
-.pay-method-btn .mname.nagad { color: #ee4023; }
-.pay-method-btn .mname.rocket { color: #8c3494; }
-.pay-method-btn .mgo { color: #94a3b8; font-size: 18px; }
+/* Gateway page (old y.kbdtopup.com): standalone, no site chrome. */
+.gw-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 10; }
+.gw-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9999px; background: #f1f5f9; color: #334155; font-size: 20px; text-decoration: none; }
+.gw-logo { width: 64px; height: 64px; border-radius: 9999px; overflow: hidden; border: 3px solid #e2e8f0; background: #fff; }
+.gw-logo img { width: 100%; height: 100%; object-fit: cover; }
+.gw-amount { font-size: 28px; font-weight: 800; color: #020617; text-align: center; margin-top: 6px; }
+.gw-mb-btn { display: block; width: 100%; background: #1d4ed8; color: #fff; border: none; border-radius: .75rem; padding: 16px; font-size: 19px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.gw-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.gw-tile { border-radius: .75rem; padding: 22px 12px; cursor: pointer; font-family: inherit; border: 1px solid #e2e8f0; text-align: center; }
+.gw-tile .gw-tile-name { font-weight: 800; font-size: 18px; }
+.gw-tile.bkash { background: #fce7f3; border-color: #f9a8d4; }
+.gw-tile.bkash .gw-tile-name { color: #e2136e; }
+.gw-tile.nagad { background: #dbeafe; border-color: #93c5fd; }
+.gw-tile.nagad .gw-tile-name { color: #ee4023; }
+.gw-tile.rocket { background: #fff; border-color: #e2e8f0; }
+.gw-tile.rocket .gw-tile-name { color: #8c3494; }
+.gw-detail { border-radius: .75rem; padding: 18px; color: #fff; }
+.gw-detail.nagad { background: #ee4023; }
+.gw-detail.bkash { background: #e2136e; }
+.gw-detail.rocket { background: #8c3494; }
+.gw-detail h2 { font-size: 20px; color: #fff; }
+.gw-detail .gw-provider { opacity: .9; font-size: 14px; margin-top: 2px; }
+.gw-detail input { background: #fff !important; color: #020617; }
+.gw-detail .pay-num { color: #fff; }
+.gw-detail .pay-steps { color: rgba(255,255,255,.92); margin: 10px 0 0 18px; font-size: 14px; line-height: 1.9; }
+.gw-detail .btn { background: #fff; color: #020617; }
+.gw-detail .btn.ghost { background: transparent; border-color: rgba(255,255,255,.6); color: #fff; }
+.gw-detail .hint { color: rgba(255,255,255,.85) !important; }
+.gw-paybar { position: sticky; bottom: 0; background: #dbeafe; padding: 12px 16px; margin-top: 16px; }
+.gw-paybar .gw-paybtn { display: block; width: 100%; background: #1d4ed8; color: #fff; border: none; border-radius: .75rem; padding: 14px; font-size: 18px; font-weight: 800; cursor: pointer; font-family: inherit; }
 .pay-num { font-size: 22px; font-weight: 800; color: #020617; letter-spacing: 1px; }
 .pay-steps { margin: 10px 0 0 18px; color: #475569; font-size: 14px; line-height: 1.9; }
 </style>
 </head>
 <body>
-<header class="site" id="site-header"></header>
-<div class="notice-bar" id="ticker"></div>
 <main class="container">
-  <div class="msg" id="msg"></div>
-  <div id="loading"><p class="page-sub">লোড হচ্ছে...</p></div>
+  <div class="gw-top">
+    <a class="gw-icon" href="index.html" aria-label="হোম">⌂</a>
+    <div class="gw-logo"><img src="/images/logo.jpg" alt="KBD TopUp"></div>
+    <a class="gw-icon" href="index.html" aria-label="বন্ধ করুন">✕</a>
+  </div>
+  <div class="msg" id="msg" style="margin:12px 0 0"></div>
+  <div id="loading"><p class="page-sub" style="text-align:center">লোড হচ্ছে...</p></div>
   <div id="pay-box" style="display:none">
-    <div class="box-form">
+    <div class="box-form" style="margin-top:12px">
       <div style="padding:16px;text-align:center;border-bottom:1px solid #e2e8f0">
         <h1 class="font-primary" style="font-size:20px;color:#020617">Khelo Bangladesh TopUp</h1>
         <p style="color:#64748b;font-size:14px;margin-top:4px" id="order-line"></p>
-        <p style="font-size:18px;font-weight:800;color:#020617;margin-top:8px" id="pay-amount"></p>
+        <p class="gw-amount" id="pay-amount"></p>
       </div>
       <div style="padding:16px" id="method-list">
-        <h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:12px">মোবাইল ব্যাংকিং</h2>
-        <div class="pay-methods">
-          <button type="button" class="pay-method-btn" data-provider="bkash"><span class="mname bkash">বিকাশ</span><span class="mgo">›</span></button>
-          <button type="button" class="pay-method-btn" data-provider="nagad"><span class="mname nagad">নগদ</span><span class="mgo">›</span></button>
-          <button type="button" class="pay-method-btn" data-provider="rocket"><span class="mname rocket">রকেট</span><span class="mgo">›</span></button>
+        <button class="gw-mb-btn" type="button" id="mb-btn">মোবাইল ব্যাংকিং</button>
+        <div class="gw-tiles" id="gw-tiles">
+          <button type="button" class="gw-tile nagad pay-method-btn" data-provider="nagad"><span class="gw-tile-name">নগদ</span></button>
+          <button type="button" class="gw-tile rocket pay-method-btn" data-provider="rocket"><span class="gw-tile-name">রকেট</span></button>
+          <button type="button" class="gw-tile bkash pay-method-btn" data-provider="bkash"><span class="gw-tile-name">বিকাশ</span></button>
         </div>
       </div>
       <div style="padding:16px;display:none" id="method-detail"></div>
       <div style="padding:16px;display:none" id="pay-done"></div>
     </div>
-    <p style="text-align:center;margin-top:12px"><a href="orders.html">আমার অর্ডার দেখুন</a> &nbsp;•&nbsp; <a href="index.html">হোমে ফিরুন</a></p>
+    <div class="gw-paybar" id="gw-paybar" style="display:none">
+      <button class="gw-paybtn" id="gw-pay-btn" type="button">পে করুন</button>
+    </div>
   </div>
 </main>
-<footer class="site-footer" id="site-footer"></footer>
-<nav class="bottom-nav" id="bottom-nav"></nav>
 <script src="app.js"></script>
 <script>
-initPage('home');
-loadTicker();
+/* Gateway page: standalone — no site header/footer/bottom nav, no ticker.
+ * Login gate stays (below). */
 var orderId = queryParam('order') || '';
 var order = null;
 var payNumbers = { bkash: '01817850826', nagad: '01817850826', rocket: '01817850826' };
 var providerNames = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
 var providerDial = { bkash: '*247#', nagad: '*167#', rocket: '*322#' };
 var msgEl = document.getElementById('msg');
+document.getElementById('mb-btn').onclick = function () {
+  var t = document.getElementById('gw-tiles');
+  t.style.display = (t.style.display === 'none') ? 'grid' : 'none';
+};
+document.getElementById('gw-pay-btn').onclick = function () {
+  var det = document.getElementById('method-detail');
+  var target = (det && det.style.display !== 'none') ? det : document.getElementById('method-list');
+  if (target && target.scrollIntoView) { target.scrollIntoView(); }
+};
 
 function payInstructions(provider, num, amount) {
   var name = providerNames[provider] || provider;
@@ -81,21 +115,23 @@ function showMethod(provider) {
   var num = payNumbers[provider] || '';
   var name = providerNames[provider] || provider;
   var steps = payInstructions(provider, num, '৳' + order.price);
-  var html = '<h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:6px">' + esc(name) + ' দিয়ে পেমেন্ট করুন</h2>'
-    + '<p style="color:#64748b;font-size:14px">ট্রানজেকশন আইডি দিন</p>'
+  var html = '<div class="gw-detail ' + provider + '">'
+    + '<h2 class="font-primary">ট্রানজেকশন আইডি দিন</h2>'
+    + '<p class="gw-provider">' + esc(name) + ' দিয়ে পেমেন্ট করুন</p>'
     + '<p style="margin-top:10px">এই নম্বরে টাকা পাঠান</p>'
     + '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="pay-num">' + esc(num) + '</span>'
     + '<button class="btn small" type="button" id="copy-num-btn">কপি করুন</button></div>'
     + '<p style="margin-top:8px">টাকার পরিমাণ <b>৳' + order.price + '</b></p>'
-    + '<ol class="pay-steps">';
+    + '<ul class="pay-steps">';
   var i;
   for (i = 0; i < steps.length; i++) { html += '<li>' + esc(steps[i]) + '</li>'; }
-  html += '</ol>'
+  html += '</ul>'
     + '<div style="margin-top:14px"><label>ট্রানজেকশন আইডি (TrxID) *</label>'
     + '<input type="text" id="trxid" placeholder="ট্রানজেকশন আইডি দিন" maxlength="20" style="text-transform:uppercase">'
-    + '<p class="hint" id="verify-msg" style="color:#64748b;font-size:13px;margin-top:6px"></p>'
+    + '<p class="hint" id="verify-msg" style="font-size:13px;margin-top:6px"></p>'
     + '<button class="btn block" type="button" id="verify-btn" style="margin-top:10px">ভেরিফাই</button>'
-    + '<button class="btn small ghost block" type="button" id="back-btn" style="margin-top:8px">অন্য মাধ্যম বেছে নিন</button></div>';
+    + '<button class="btn small ghost block" type="button" id="back-btn" style="margin-top:8px">অন্য মাধ্যম বেছে নিন</button></div>'
+    + '</div>';
   var host = document.getElementById('method-detail');
   host.innerHTML = html;
   host.style.display = 'block';
@@ -113,12 +149,12 @@ function showMethod(provider) {
   document.getElementById('verify-btn').onclick = function () {
     var trxid = document.getElementById('trxid').value.replace(/^\s+|\s+$/g, '').toUpperCase();
     var vm = document.getElementById('verify-msg');
-    if (trxid.length < 6) { vm.textContent = 'ট্রান্জ্যাকশন আইডি কমপক্ষে ৬ অক্ষরের হতে হবে'; vm.style.color = '#b91c1c'; return; }
+    if (trxid.length < 6) { vm.textContent = 'ট্রান্জ্যাকশন আইডি কমপক্ষে ৬ অক্ষরের হতে হবে'; vm.style.color = '#ffffff'; return; }
     var btn = document.getElementById('verify-btn');
     btn.disabled = true;
     btn.textContent = 'যাচাই হচ্ছে...';
     vm.textContent = 'যাচাই হচ্ছে...';
-    vm.style.color = '#64748b';
+    vm.style.color = '#ffffff';
     apiUser('POST', '/api/pay/verify', { order_id: order.id, provider: provider, trxid: trxid }).then(function (d) {
       btn.disabled = false;
       btn.textContent = 'ভেরিফাই';
@@ -138,7 +174,7 @@ function showMethod(provider) {
       if (reason === 'not_found') { m = 'ট্রানজেকশন আইডি পাওয়া যায়নি। কয়েক মিনিট পর আবার চেষ্টা করুন।'; }
       if (reason === 'verify_not_configured') { m = 'যাচাই সেবা এখনো চালু হয়নি — অ্যাডমিন দেখছেন। আপনার অর্ডারটি পেন্ডিং আছে, অ্যাডমিন যাচাই করে ডেলিভারি করবেন।'; }
       vm.textContent = m;
-      vm.style.color = '#b91c1c';
+      vm.style.color = '#ffffff';
       showMsg(msgEl, m, 'err');
     });
   };
@@ -179,7 +215,9 @@ if (!getToken()) {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('pay-box').style.display = 'block';
     document.getElementById('order-line').textContent = order.productName + ' — ' + order.packLabel;
-    document.getElementById('pay-amount').textContent = 'পে করুন ' + order.price + '.00';
+    document.getElementById('pay-amount').textContent = '৳ ' + order.price;
+    document.getElementById('gw-pay-btn').textContent = 'পে করুন ' + order.price + '.00';
+    document.getElementById('gw-paybar').style.display = '';
     if (order.status !== 'pending') { showDoneState(); return; }
     var btns = document.getElementsByClassName('pay-method-btn');
     var i;

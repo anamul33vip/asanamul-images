@@ -213,6 +213,26 @@ function lifetimeSpend(userId) {
     return { total: total, completedOrders: completed };
   });
 }
+/* Total approved top-up (old profile: "Total Top-up"). */
+function totalTopup(userId) {
+  return dbList('/deposits').then(function (list) {
+    var total = 0;
+    list.forEach(function (d) {
+      if (d.userId === userId && d.status === 'approved') { total += int(d.amount, 0); }
+    });
+    return total;
+  });
+}
+/* Support PIN (old profile: "সাপোর্ট পিন" + 5-digit code). Deterministic
+ * from the user id so it is stable per user; the old PIN values lived on
+ * the lost server and are unrecoverable. */
+function supportPinFor(userId) {
+  var s = String(userId || '');
+  var h = 0;
+  var i;
+  for (i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+  return String(10000 + (h % 90000));
+}
 /* Coins live on the user record (coins, default 0) — separate from the
  * wallet. Coin movements are logged to /coin_logs, never to /transactions. */
 function addCoins(userId, delta, type, ref) {
@@ -1072,11 +1092,13 @@ function apiMe(req, res) {
       dbList('/deposits').then(function (d) { return d.filter(function (x) { return x.userId === u.id; }).length; }),
       dbList('/orders').then(function (o) { return o.filter(function (x) { return x.userId === u.id; }).length; }),
       lifetimeSpend(u.id),
-      getSettings()
+      getSettings(),
+      totalTopup(u.id)
     ]).then(function (c) {
       var lv = levelForSpend(c[2].total, c[3]);
       ok(res, { user: publicUser(u), deposits: c[0], orders: c[1],
         lifetime_spend: c[2].total, completed_orders: c[2].completedOrders,
+        total_topup: c[4], income_balance: 0, support_pin: supportPinFor(u.id),
         level: lv ? { name: lv.name, amount: lv.amount, bonus: lv.bonus } : null,
         levels: levelsFromSettings(c[3]) });
     });

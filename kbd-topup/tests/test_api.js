@@ -466,6 +466,9 @@ async function main() {
   var meCoins0 = await req('GET', '/api/me', null, tok);
   check('me carries coins field', meCoins0.status === 200 && meCoins0.body.user && meCoins0.body.user.coins === 0, JSON.stringify(meCoins0.body));
 
+  /* profile (old site): /api/me carries total_topup, income_balance, support_pin */
+  check('me carries profile fields (total_topup, income_balance, 5-digit support_pin)', meCoins0.status === 200 && typeof meCoins0.body.total_topup === 'number' && typeof meCoins0.body.income_balance === 'number' && typeof meCoins0.body.support_pin === 'string' && meCoins0.body.support_pin.length === 5, JSON.stringify(meCoins0.body));
+
   /* daily claim +50 once per day */
   var dc1 = await req('POST', '/api/daily-claim', {}, tok);
   check('daily claim +50 coins', dc1.status === 200 && dc1.body.claimed === 50 && dc1.body.coins === 50, JSON.stringify(dc1.body));
