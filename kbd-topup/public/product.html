@@ -201,21 +201,30 @@ function loadSpinOffers() {
     renderTotal();
   });
 }
+/* Payment method CARDS (video: Wallet / INSTANT PAY side-by-side cards).
+ * Instant Pay is the TrxID gateway flow (/pay.html) and is ALWAYS
+ * available — it is not gated on the SSLCommerz env. */
 function renderPayMethods() {
   var host = document.getElementById('pay-methods');
   if (isCoinProduct()) {
     host.innerHTML = '<p style="color:#475569;font-size:14px">এই প্রোডাক্টটি শুধুমাত্র <b>কয়েন</b> দিয়ে কেনা যায়। ডেইলি ক্লেইম ও স্পিন থেকে কয়েন জমান।</p>';
     return;
   }
-  var html = '<label style="display:block;margin-bottom:8px"><input type="radio" name="paym" value="wallet"' + (payMethod === 'wallet' ? ' checked' : '') + '> ওয়ালেট পে</label>';
-  if (instantEnabled) {
-    html += '<label style="display:block;margin-bottom:8px"><input type="radio" name="paym" value="instant"' + (payMethod === 'instant' ? ' checked' : '') + '> ইনস্ট্যান্ট পে</label>';
-  }
+  var html = '<div class="pay-grid">'
+    + '<button type="button" class="pay-card' + (payMethod === 'wallet' ? ' selected' : '') + '" data-pay="wallet">'
+    + '<span class="pay-name">ওয়ালেট</span><span class="pay-sub">ব্যালেন্স থেকে কাটা হবে</span></button>'
+    + '<button type="button" class="pay-card' + (payMethod === 'instant' ? ' selected' : '') + '" data-pay="instant">'
+    + '<span class="pay-name">INSTANT PAY</span><span class="pay-sub">বিকাশ / নগদ / রকেট — TrxID দিয়ে পে করুন</span></button>'
+    + '</div>';
   host.innerHTML = html;
-  var radios = host.getElementsByTagName('input');
+  var cards = host.getElementsByClassName('pay-card');
   var i;
-  for (i = 0; i < radios.length; i++) {
-    radios[i].onchange = function () { payMethod = this.value; };
+  for (i = 0; i < cards.length; i++) {
+    cards[i].onclick = function () {
+      payMethod = this.getAttribute('data-pay');
+      renderPayMethods();
+      renderTotal();
+    };
   }
 }
 function renderPacks() {
@@ -361,8 +370,10 @@ if (!pid) {
       document.getElementById('guest-login-btn').href = 'login.html?next=' + encodeURIComponent('product.html?id=' + pid);
     }
     api('GET', '/api/settings').then(function (s) {
-      instantEnabled = !!(s && s.settings && s.settings.instant_pay_enabled);
-      payMethod = instantEnabled ? 'instant' : 'wallet';
+      /* TrxID Instant Pay is always on (video flow) — default selected,
+       * like the old site. */
+      instantEnabled = true;
+      payMethod = 'instant';
       renderPayMethods();
       renderTotal();
     });
@@ -482,7 +493,10 @@ document.getElementById('order-btn').onclick = function () {
     apiUser('POST', '/api/pay/instant', { product_id: product.id, pack_label: selectedPack, fields: fv.fields, coupon_code: couponCode }).then(function (d) {
       done();
       if (!d || d.success === false) { showMsg(msgEl, (d && d.msg) ? d.msg : 'অর্ডার করা যায়নি', 'err'); return; }
-      if (d.payment_url) { window.location.href = d.payment_url; return; }
+      /* TrxID flow: go to the gateway pay page. (SSLCommerz flow used
+       * d.payment_url for the hosted checkout — kept as fallback.) */
+      var go = (d && (d.pay_url || d.payment_url)) || '';
+      if (go) { window.location.href = go; return; }
       showOrderDone(d.order);
       refreshWallet();
     });

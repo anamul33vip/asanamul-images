@@ -24,7 +24,7 @@
     <p class="page-sub">কত টাকা যোগ করবেন?</p>
     <div class="field">
       <label for="amount">পরিমাণ (৳)</label>
-      <input type="number" id="amount" placeholder="৫০ - ২৫০০০" min="50" max="25000">
+      <input type="number" id="amount" placeholder="১০ - ৫০০০০" min="10" max="50000">
       <div class="hint">সর্বনিম্ন ৫০, সর্বোচ্চ ২৫০০০</div>
     </div>
     <p class="page-sub" style="margin-top:14px">কিভাবে টাকা যোগ করবেন — ভিডিওটি দেখে সহজে টাকা যোগ করুন</p>
@@ -221,7 +221,7 @@ document.getElementById('dep-btn').onclick = function () {
   var trxid = document.getElementById('trxid').value.replace(/^\s+|\s+$/g, '').toUpperCase();
   var sender = document.getElementById('sender').value.replace(/[^0-9]/g, '');
   if (!provider) { showMsg(msgEl, 'পেমেন্ট মাধ্যম বেছে নিন', 'err'); return; }
-  if (isNaN(amount) || amount < 50 || amount > 25000) { showMsg(msgEl, 'অ্যামাউন্ট ৳৫০ থেকে ৳২৫০০০-এর মধ্যে হতে হবে', 'err'); return; }
+  if (isNaN(amount) || amount < 10 || amount > 50000) { showMsg(msgEl, 'অ্যামাউন্ট ৳১০ থেকে ৳৫০০০০-এর মধ্যে হতে হবে', 'err'); return; }
   if (trxid.length < 6) { showMsg(msgEl, 'ট্রান্জ্যাকশন আইডি কমপক্ষে ৬ অক্ষরের হতে হবে', 'err'); return; }
   if (provider !== 'binance' && sender && sender.length !== 11) { showMsg(msgEl, 'সঠিক সেন্ডার নম্বর দিন (01XXXXXXXXX)', 'err'); return; }
   var btn = document.getElementById('dep-btn');

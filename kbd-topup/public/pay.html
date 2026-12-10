@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>পেমেন্ট — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.pay-methods { display: grid; gap: 10px; }
+.pay-method-btn { display: flex; align-items: center; justify-content: space-between; border: 1px solid #d8dee8; border-radius: .625rem; background: #fff; padding: 14px; cursor: pointer; font-family: inherit; text-align: left; }
+.pay-method-btn:hover { border-color: #f56b01; background: #fff7ed; }
+.pay-method-btn .mname { font-weight: 800; font-size: 17px; color: #020617; }
+.pay-method-btn .mname.bkash { color: #e2136e; }
+.pay-method-btn .mname.nagad { color: #ee4023; }
+.pay-method-btn .mname.rocket { color: #8c3494; }
+.pay-method-btn .mgo { color: #94a3b8; font-size: 18px; }
+.pay-num { font-size: 22px; font-weight: 800; color: #020617; letter-spacing: 1px; }
+.pay-steps { margin: 10px 0 0 18px; color: #475569; font-size: 14px; line-height: 1.9; }
+</style>
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+<main class="container">
+  <div class="msg" id="msg"></div>
+  <div id="loading"><p class="page-sub">লোড হচ্ছে...</p></div>
+  <div id="pay-box" style="display:none">
+    <div class="box-form">
+      <div style="padding:16px;text-align:center;border-bottom:1px solid #e2e8f0">
+        <h1 class="font-primary" style="font-size:20px;color:#020617">Khelo Bangladesh TopUp</h1>
+        <p style="color:#64748b;font-size:14px;margin-top:4px" id="order-line"></p>
+        <p style="font-size:18px;font-weight:800;color:#020617;margin-top:8px" id="pay-amount"></p>
+      </div>
+      <div style="padding:16px" id="method-list">
+        <h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:12px">মোবাইল ব্যাংকিং</h2>
+        <div class="pay-methods">
+          <button type="button" class="pay-method-btn" data-provider="bkash"><span class="mname bkash">বিকাশ</span><span class="mgo">›</span></button>
+          <button type="button" class="pay-method-btn" data-provider="nagad"><span class="mname nagad">নগদ</span><span class="mgo">›</span></button>
+          <button type="button" class="pay-method-btn" data-provider="rocket"><span class="mname rocket">রকেট</span><span class="mgo">›</span></button>
+        </div>
+      </div>
+      <div style="padding:16px;display:none" id="method-detail"></div>
+      <div style="padding:16px;display:none" id="pay-done"></div>
+    </div>
+    <p style="text-align:center;margin-top:12px"><a href="orders.html">আমার অর্ডার দেখুন</a> &nbsp;•&nbsp; <a href="index.html">হোমে ফিরুন</a></p>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+loadTicker();
+var orderId = queryParam('order') || '';
+var order = null;
+var payNumbers = { bkash: '01817850826', nagad: '01817850826', rocket: '01817850826' };
+var providerNames = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
+var providerDial = { bkash: '*247#', nagad: '*167#', rocket: '*322#' };
+var msgEl = document.getElementById('msg');
+
+function payInstructions(provider, num, amount) {
+  var name = providerNames[provider] || provider;
+  var dial = providerDial[provider] || '';
+  return [
+    dial + ' ডায়াল করে আপনার ' + name + ' মোবাইল মেনুতে যান অথবা ' + name + ' অ্যাপে যান',
+    'Send Money-এ ক্লিক করুন',
+    'এই নম্বরে টাকা পাঠান ' + num,
+    'টাকার পরিমাণ ' + amount,
+    'নিশ্চিত করুন আপনার ' + name + ' মোবাইল মেনু PIN দিন',
+    'টাকা পাঠান এবং ট্রানজেকশন আইডি কপি করুন',
+    'ট্রানজেকশন আইডি লিখে ভেরিফাই চাপুন'
+  ];
+}
+function showMethod(provider) {
+  var num = payNumbers[provider] || '';
+  var name = providerNames[provider] || provider;
+  var steps = payInstructions(provider, num, '৳' + order.price);
+  var html = '<h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:6px">' + esc(name) + ' দিয়ে পেমেন্ট করুন</h2>'
+    + '<p style="color:#64748b;font-size:14px">ট্রানজেকশন আইডি দিন</p>'
+    + '<p style="margin-top:10px">এই নম্বরে টাকা পাঠান</p>'
+    + '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="pay-num">' + esc(num) + '</span>'
+    + '<button class="btn small" type="button" id="copy-num-btn">কপি করুন</button></div>'
+    + '<p style="margin-top:8px">টাকার পরিমাণ <b>৳' + order.price + '</b></p>'
+    + '<ol class="pay-steps">';
+  var i;
+  for (i = 0; i < steps.length; i++) { html += '<li>' + esc(steps[i]) + '</li>'; }
+  html += '</ol>'
+    + '<div style="margin-top:14px"><label>ট্রানজেকশন আইডি (TrxID) *</label>'
+    + '<input type="text" id="trxid" placeholder="ট্রানজেকশন আইডি দিন" maxlength="20" style="text-transform:uppercase">'
+    + '<p class="hint" id="verify-msg" style="color:#64748b;font-size:13px;margin-top:6px"></p>'
+    + '<button class="btn block" type="button" id="verify-btn" style="margin-top:10px">ভেরিফাই</button>'
+    + '<button class="btn small ghost block" type="button" id="back-btn" style="margin-top:8px">অন্য মাধ্যম বেছে নিন</button></div>';
+  var host = document.getElementById('method-detail');
+  host.innerHTML = html;
+  host.style.display = 'block';
+  document.getElementById('method-list').style.display = 'none';
+  document.getElementById('copy-num-btn').onclick = function () {
+    var done = function () { this.textContent = 'কপি হয়েছে!'; var b = this; setTimeout(function () { b.textContent = 'কপি করুন'; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(num).then(done, done); }
+    else { done(); }
+  };
+  document.getElementById('back-btn').onclick = function () {
+    host.style.display = 'none';
+    document.getElementById('method-list').style.display = 'block';
+    hideMsg(msgEl);
+  };
+  document.getElementById('verify-btn').onclick = function () {
+    var trxid = document.getElementById('trxid').value.replace(/^\s+|\s+$/g, '').toUpperCase();
+    var vm = document.getElementById('verify-msg');
+    if (trxid.length < 6) { vm.textContent = 'ট্রান্জ্যাকশন আইডি কমপক্ষে ৬ অক্ষরের হতে হবে'; vm.style.color = '#b91c1c'; return; }
+    var btn = document.getElementById('verify-btn');
+    btn.disabled = true;
+    btn.textContent = 'যাচাই হচ্ছে...';
+    vm.textContent = 'যাচাই হচ্ছে...';
+    vm.style.color = '#64748b';
+    apiUser('POST', '/api/pay/verify', { order_id: order.id, provider: provider, trxid: trxid }).then(function (d) {
+      btn.disabled = false;
+      btn.textContent = 'ভেরিফাই';
+      if (d && d.verified === true) {
+        document.getElementById('method-detail').style.display = 'none';
+        document.getElementById('method-list').style.display = 'none';
+        var done2 = document.getElementById('pay-done');
+        done2.style.display = 'block';
+        done2.innerHTML = '<div style="text-align:center;padding:8px 0"><h2 class="font-primary" style="font-size:19px;color:#15803d">সফল হয়েছে!</h2>'
+          + '<p style="color:#475569;margin-top:6px">পেমেন্ট যাচাই হয়েছে — অর্ডার সম্পন্ন হয়েছে।</p>'
+          + '<p style="margin-top:10px"><a class="btn" href="orders.html">আমার অর্ডার দেখুন</a></p></div>';
+        showMsg(msgEl, 'সফল হয়েছে! পেমেন্ট যাচাই হয়েছে', 'ok');
+        return;
+      }
+      var reason = (d && d.reason) || '';
+      var m = (d && (d.msg || d.message)) ? (d.msg || d.message) : 'যাচাই করা যায়নি — একটু পর আবার চেষ্টা করুন';
+      if (reason === 'not_found') { m = 'ট্রানজেকশন আইডি পাওয়া যায়নি। কয়েক মিনিট পর আবার চেষ্টা করুন।'; }
+      if (reason === 'verify_not_configured') { m = 'যাচাই সেবা এখনো চালু হয়নি — অ্যাডমিন দেখছেন। আপনার অর্ডারটি পেন্ডিং আছে, অ্যাডমিন যাচাই করে ডেলিভারি করবেন।'; }
+      vm.textContent = m;
+      vm.style.color = '#b91c1c';
+      showMsg(msgEl, m, 'err');
+    });
+  };
+}
+function showDoneState() {
+  document.getElementById('method-detail').style.display = 'none';
+  document.getElementById('method-list').style.display = 'none';
+  var done2 = document.getElementById('pay-done');
+  done2.style.display = 'block';
+  if (order.status === 'completed') {
+    done2.innerHTML = '<div style="text-align:center;padding:8px 0"><h2 class="font-primary" style="font-size:19px;color:#15803d">এই অর্ডারটি সম্পন্ন হয়েছে</h2>'
+      + '<p style="color:#475569;margin-top:6px">পেমেন্ট যাচাই হয়েছে।</p>'
+      + '<p style="margin-top:10px"><a class="btn" href="orders.html">আমার অর্ডার দেখুন</a></p></div>';
+  } else {
+    done2.innerHTML = '<div style="text-align:center;padding:8px 0"><h2 class="font-primary" style="font-size:19px;color:#b91c1c">এই অর্ডারটি ' + esc(order.status) + '</h2>'
+      + '<p style="margin-top:10px"><a class="btn" href="orders.html">আমার অর্ডার দেখুন</a></p></div>';
+  }
+}
+
+if (!getToken()) {
+  window.location.href = 'login.html?next=' + encodeURIComponent('pay.html?order=' + orderId);
+} else if (!orderId) {
+  document.getElementById('loading').innerHTML = '<div class="empty">অর্ডার বেছে নেওয়া হয়নি। <a href="index.html">হোমে ফিরুন</a></div>';
+} else {
+  api('GET', '/api/settings').then(function (s) {
+    if (s && s.settings) {
+      if (s.settings.bkash) { payNumbers.bkash = s.settings.bkash; }
+      if (s.settings.nagad) { payNumbers.nagad = s.settings.nagad; }
+      if (s.settings.rocket) { payNumbers.rocket = s.settings.rocket; }
+    }
+  });
+  apiUser('GET', '/api/pay/order?order_id=' + encodeURIComponent(orderId)).then(function (d) {
+    if (!d || d.success === false || !d.order) {
+      document.getElementById('loading').innerHTML = '<div class="empty">' + esc((d && d.msg) ? d.msg : 'অর্ডার পাওয়া যায়নি') + ' <a href="index.html">হোমে ফিরুন</a></div>';
+      return;
+    }
+    order = d.order;
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('pay-box').style.display = 'block';
+    document.getElementById('order-line').textContent = order.productName + ' — ' + order.packLabel;
+    document.getElementById('pay-amount').textContent = 'পে করুন ' + order.price + '.00';
+    if (order.status !== 'pending') { showDoneState(); return; }
+    var btns = document.getElementsByClassName('pay-method-btn');
+    var i;
+    for (i = 0; i < btns.length; i++) {
+      btns[i].onclick = function () { showMethod(this.getAttribute('data-provider')); };
+    }
+  });
+}
+</script>
+</body>
+</html>

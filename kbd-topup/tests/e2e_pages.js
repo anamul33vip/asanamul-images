@@ -126,6 +126,7 @@ async function main() {
     '/account/level', '/level.html', '/account/shop-orders', '/shop-orders.html',
     '/refer', '/refer.html', '/addstock', '/addstock.html', '/ordersbot', '/ordersbot.html',
     '/paymentsuccess', '/paymentsuccess.html', '/paymentfailed', '/paymentfailed.html',
+    '/pay', '/pay.html',
     '/shop-order-success', '/shop-order-success.html',
     '/leaderboard', '/leaderboard.html', '/leaderboard/monthly', '/notice', '/notice.html',
     '/admin', '/admin.html', '/admin/login', '/admin/', '/sitemap.xml', '/robots.txt',
@@ -183,6 +184,14 @@ async function main() {
   check('account.html: spin history wiring + old strings', accHtml.status === 200 && accHtml.text.indexOf('/api/spin/status') !== -1 && accHtml.text.indexOf('spin-history') !== -1 && accHtml.text.indexOf('জিতেননি') !== -1 && accHtml.text.indexOf('আপনি জিতেছেন!') !== -1 && accHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1, 'got ' + accHtml.status);
   var pdHtml = await req('GET', '/product.html');
   check('product.html: spin offer box + strings', pdHtml.status === 200 && pdHtml.text.indexOf('id="offer-box"') !== -1 && pdHtml.text.indexOf('আপনি জিতেছেন!') !== -1 && pdHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1 && pdHtml.text.indexOf('/api/spin/status') !== -1, 'got ' + pdHtml.status);
+  /* Instant Pay TrxID gateway (video flow): pay page + method cards */
+  var payHtml = await req('GET', '/pay.html');
+  check('pay.html: gateway page markup (mobile banking, TrxID, Verify)', payHtml.status === 200 && payHtml.text.indexOf('মোবাইল ব্যাংকিং') !== -1 && payHtml.text.indexOf('ট্রানজেকশন আইডি') !== -1 && payHtml.text.indexOf('ভেরিফাই') !== -1 && payHtml.text.indexOf('/api/pay/verify') !== -1 && payHtml.text.indexOf('/api/pay/order') !== -1 && payHtml.text.indexOf('পে করুন') !== -1 && payHtml.text.indexOf('নগদ') !== -1 && payHtml.text.indexOf('বিকাশ') !== -1 && payHtml.text.indexOf('রকেট') !== -1, 'got ' + payHtml.status);
+  check('product.html: pay method cards (Wallet / INSTANT PAY)', pdHtml.status === 200 && pdHtml.text.indexOf('pay-card') !== -1 && pdHtml.text.indexOf('INSTANT PAY') !== -1 && pdHtml.text.indexOf('ওয়ালেট') !== -1 && pdHtml.text.indexOf('pay_url') !== -1, 'got ' + pdHtml.status);
+  var amHtml = await req('GET', '/addmoney.html');
+  check('addmoney.html: limits 10-50000', amHtml.status === 200 && amHtml.text.indexOf('১০ - ৫০০০০') !== -1 && amHtml.text.indexOf('min="10"') !== -1 && amHtml.text.indexOf('max="50000"') !== -1, 'got ' + amHtml.status);
+  var cssTxt2 = await req('GET', '/style.css');
+  check('style.css: pay-card styles', cssTxt2.status === 200 && cssTxt2.text.indexOf('.pay-card') !== -1 && cssTxt2.text.indexOf('.pay-grid') !== -1, 'got ' + cssTxt2.status);
   var ctHtml = await req('GET', '/cart.html');
   check('cart.html: spin offer price wiring', ctHtml.status === 200 && ctHtml.text.indexOf('/api/spin/status') !== -1 && ctHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1, 'got ' + ctHtml.status);
   var cssTxt = await req('GET', '/style.css');
@@ -218,8 +227,10 @@ async function main() {
   check('search finds Weekly', sr.status === 200 && (sr.body.products || []).length >= 1);
   var dc = await req('POST', '/api/daily-claim', {}, tok);
   check('daily claim +50', dc.status === 200 && dc.body.claimed === 50, JSON.stringify(dc.body));
-  var sp = await req('POST', '/api/spin', {}, tok);
-  check('spin once', sp.status === 200 && typeof sp.body.prize === 'number', JSON.stringify(sp.body));
+  /* NOTE: the spin runs AFTER the order checks below — a spin can win a
+   * ৳11 offer for this exact product+pack, which would change the
+   * coupon-order price (21 -> 11 instead of 21 -> 19) and make the
+   * wallet assertions flaky. The spin itself is still tested, later. */
   var dep = await req('POST', '/api/deposit', { provider: 'bkash', amount: 500, trxid: 'MATCH' + runTag.slice(0, 5), sender: '01817850826' }, tok);
   check('add money auto-matched -> approved', dep.status === 200 && dep.body.deposit.status === 'approved', JSON.stringify(dep.body));
   created.deposits.push(dep.body.deposit.id);
@@ -235,10 +246,25 @@ async function main() {
   created.orders.push(ord.body.order.id);
   var oc = await req('POST', '/api/admin/orders/' + ord.body.order.id, { action: 'complete' }, adminTok);
   check('admin complete order', oc.status === 200, JSON.stringify(oc.body));
+  /* Instant Pay TrxID journey: order -> pay page -> fake verify fails,
+   * matched verify completes, no wallet money moves. */
+  var meBeforeIo = await req('GET', '/api/me', null, tok);
+  var walletBeforeIo = meBeforeIo.body && meBeforeIo.body.user ? meBeforeIo.body.user.wallet : -1;
+  var io = await req('POST', '/api/pay/instant', { product_id: '30', pack_label: '25 Diamond💎', fields: { 'এখানে আইডি কোড দিন ।': '123456' } }, tok);
+  check('instant order create -> pending + pay_url', io.status === 200 && io.body.order && io.body.order.status === 'pending' && io.body.order.pay_method === 'instant-trx' && io.body.order.price === 21 && io.body.pay_url === '/pay.html?order=' + io.body.order.id, JSON.stringify(io.body));
+  created.orders.push(io.body.order.id);
+  var iv = await req('POST', '/api/pay/verify', { order_id: io.body.order.id, provider: 'nagad', trxid: 'FAKE' + runTag.slice(0, 6) }, tok);
+  check('instant verify fake -> not_found, stays pending', iv.status === 200 && iv.body.verified === false && iv.body.reason === 'not_found' && iv.body.message === 'ট্রানজেকশন আইডি পাওয়া যায়নি। কয়েক মিনিট পর আবার চেষ্টা করুন।', JSON.stringify(iv.body));
+  var im = await req('POST', '/api/pay/verify', { order_id: io.body.order.id, provider: 'nagad', trxid: 'MATCH' + runTag.slice(0, 5) }, tok);
+  check('instant verify matched -> completed', im.status === 200 && im.body.verified === true && im.body.reason === 'matched' && im.body.order.status === 'completed', JSON.stringify(im.body));
+  var meIo = await req('GET', '/api/me', null, tok);
+  check('wallet unchanged by instant pay', meIo.status === 200 && meIo.body.user.wallet === walletBeforeIo, JSON.stringify(meIo.body));
   var ro = await req('GET', '/api/recent-orders');
   check('recent-orders ticker shows it', ro.status === 200 && (ro.body.orders || []).some(function (o) { return o.price === 19; }), JSON.stringify(ro.body));
   var lb = await req('GET', '/api/leaderboard?period=all');
   check('leaderboard shows buyer (no tier yet)', lb.status === 200 && (lb.body.users || []).length >= 1, JSON.stringify(lb.body));
+  var sp = await req('POST', '/api/spin', {}, tok);
+  check('spin once', sp.status === 200 && typeof sp.body.prize === 'number', JSON.stringify(sp.body));
   var ad = await req('POST', '/api/addresses', { label: 'বাড়ি', name: 'E2E User', phone: '01400000000', address: 'Dhaka', is_default: true }, tok);
   check('address create', ad.status === 200 && ad.body.address.id, JSON.stringify(ad.body));
   created.addresses.push(ad.body.address.id);

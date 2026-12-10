@@ -20,7 +20,8 @@
  * PENDING until Admin marks them complete. No operator API exists for
  * personal send-money numbers — never claim one.
  * TrxID formats (same as KBD): bKash 10 alnum, Nagad 8 alnum,
- * Rocket 10 digits. Deposit min 50 / max 25000.
+ * Rocket 10 digits. Deposit min 10 / max 50000 (old site's Add Money
+ * limits, video evidence 2026-12-10).
  */
 'use strict';
 
@@ -480,7 +481,11 @@ function apiSettings(req, res) {
       registration_open: s.registration_open !== false,
       pwa_popup_enabled: String(s.pwa_popup_enabled === undefined ? '1' : s.pwa_popup_enabled),
       messenger: s.messenger || '', telegram_channel: s.telegram_channel || '',
-      instant_pay_enabled: sslcommerzEnabled() } });
+      /* TrxID Instant Pay (video flow) is always on — it is NOT gated
+       * on the SSLCommerz env. The SSLCommerz hosted checkout below is
+       * kept for later use; the storefront Instant Pay is the TrxID
+       * gateway page (/pay.html). */
+      instant_pay_enabled: true } });
   });
 }
 function apiBanners(req, res) {
@@ -605,9 +610,9 @@ function adminCoupons(req, res, body, method, id) {
   });
 }
 /* SSLCommerz Instant Pay initiate (live payment option 2, id sslcom).
- * Env-gated: without store credentials it answers 503 not_configured
- * and the storefront shows Wallet Pay only. With credentials it creates
- * a pending order and returns the hosted-checkout payment_url.
+ * KEPT INTACT FOR LATER USE — the live /api/pay/instant route now serves
+ * the video-identical TrxID gateway flow (apiInstantPayTrx below).
+ * Env-gated: without store credentials it answers 503 not_configured.
  * NOTE: untestable without his SSLCommerz store ID + password — the
  * live path needs those credentials + a real checkout test. */
 function apiInstantPay(req, res, body) {
@@ -653,6 +658,177 @@ function apiInstantPay(req, res, body) {
             }
             errJson(res, 502, 'পেমেন্ট গেটওয়ে চালু করা যায়নি — একটু পর আবার চেষ্টা করুন');
           }).catch(function () { errJson(res, 502, 'পেমেন্ট গেটওয়ে চালু করা যায়নি — একটু পর আবার চেষ্টা করুন'); });
+      });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+/* TrxID Instant Pay (video-identical flow, 2026-12-10): the OLD site's
+ * Instant Pay redirected to its own gateway page (y.kbdtopup.com) where
+ * the customer paid bKash/Nagad/Rocket to the shown number, entered the
+ * TrxID and tapped Verify. This endpoint creates the pending order and
+ * returns the pay page URL; NO wallet money moves here. The order is
+ * completed only by apiPayVerify after a matched verification — never
+ * on a guess. The SSLCommerz function above is kept intact for later
+ * use; this route serves the TrxID flow. */
+function apiInstantPayTrx(req, res, body) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    if (u.blocked) { errJson(res, 403, 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে — সাপোর্টে যোগাযোগ করুন'); return; }
+    var productId = String(body.product_id || '');
+    var packLabel = String(body.pack_label || '');
+    var fields = isObj(body.fields) ? body.fields : {};
+    if (!productId || !packLabel) { errJson(res, 400, 'প্রোডাক্ট ও প্যাক বেছে নিন'); return; }
+    return dbGet('/products/' + safeKey(productId)).then(function (p) {
+      if (!p || p.active === false) { errJson(res, 404, 'প্রোডাক্ট পাওয়া যায়নি'); return null; }
+      var pack = null;
+      (p.packs || []).forEach(function (pk) { if (String(pk.label) === packLabel) { pack = pk; } });
+      if (!pack || pack.in_stock === false) { errJson(res, 400, 'এই প্যাকটি নেই বা স্টক আউট'); return null; }
+      var price = int(pack.price, 0);
+      if (price <= 0) { errJson(res, 400, 'প্যাকের দাম ঠিক নেই'); return null; }
+      var missing = [];
+      (p.fields || []).forEach(function (f) {
+        if (!String(fields[f] || '').trim()) { missing.push(f); }
+      });
+      if (missing.length) { errJson(res, 400, 'এই তথ্যগুলো দিন: ' + missing.join(', ')); return null; }
+      /* coupon (same as wallet orders) + spin offer (same as wallet
+       * orders: a pending spin win pays the offer price, coupon ignored). */
+      var couponCode = String(body.coupon_code || '').trim().toUpperCase();
+      var applyCoupon = function () {
+        if (!couponCode) { return Promise.resolve({ price: price, coupon: null }); }
+        return dbList('/coupons').then(function (list) {
+          var found = null;
+          list.forEach(function (c) { if (String(c.code).toUpperCase() === couponCode) { found = c; } });
+          if (!found || found.active === false) { throw new Error('bad_coupon'); }
+          var discounted = Math.max(1, Math.round(price * (100 - int(found.discount_pct, 0)) / 100));
+          return { price: discounted, coupon: found.code };
+        });
+      };
+      var offerEntry = pendingSpinOffer(u, productId, packLabel);
+      var offerPrice = offerEntry ? int(offerEntry.price, 0) : 0;
+      var finalPrice = function () {
+        if (offerPrice > 0) { return Promise.resolve({ price: offerPrice, coupon: null, offer: true }); }
+        return applyCoupon().then(function (cp) { return { price: cp.price, coupon: cp.coupon, offer: false }; });
+      };
+      return finalPrice().then(function (cp) {
+        var order = { id: uid('ord'), userId: u.id, productId: p.id,
+          productName: p.name, packLabel: packLabel, price: cp.price,
+          coupon: cp.coupon, spin_offer: !!cp.offer, offer_price: cp.offer ? cp.price : 0,
+          fields: fields, status: 'pending', pay_method: 'instant-trx', created_at: iso() };
+        return dbPut('/orders/' + order.id, order).then(function () {
+          audit('instant_order_create', u.id, p.name + ' / ' + packLabel + ' ৳' + cp.price);
+          var done = function () {
+            var payUrl = '/pay.html?order=' + encodeURIComponent(order.id);
+            ok(res, { order: order, pay_url: payUrl,
+              payment_url: siteBaseUrl(req) + payUrl,
+              message: 'অর্ডার হয়েছে — পেমেন্ট পেজে যান' });
+          };
+          if (!cp.offer) { done(); return; }
+          return dbGet('/users/' + safeKey(u.id)).then(function (fu) {
+            if (fu && Array.isArray(fu.spin_history)) {
+              fu.spin_history.forEach(function (e) { if (e.id === offerEntry.id) { e.status = 'claimed'; } });
+              return saveUser(fu);
+            }
+            return null;
+          }).then(function () {
+            audit('spin_offer_claimed', u.id, productId + ' / ' + packLabel + ' ৳' + cp.price);
+            done();
+          });
+        });
+      }).catch(function (e) {
+        if (e.message === 'bad_coupon') { errJson(res, 400, 'কুপন কোডটি সঠিক নয়'); }
+        else { throw e; }
+      });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+/* Pay page order lookup: the buyer (only) may read their own pending /
+ * completed Instant Pay order to render /pay.html. */
+function apiPayOrder(req, res, q) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    var id = String(q.order_id || q.order || '').trim();
+    if (!id) { errJson(res, 400, 'অর্ডার আইডি দিন'); return; }
+    return dbGet('/orders/' + safeKey(id)).then(function (o) {
+      if (!o || String(o.userId) !== String(u.id)) { errJson(res, 404, 'অর্ডার পাওয়া যায়নি'); return; }
+      ok(res, { order: o });
+    });
+  });
+}
+/* TrxID Verify for an Instant Pay order (the Verify button on /pay.html).
+ * The ONLY verify backend is verifyDeposit() -> TOPUP_VERIFY_URL.
+ * - Hook UNSET -> {verified:false, reason:'verify_not_configured'} and
+ *   the order stays pending for Admin review. Never fakes a match.
+ * - Hook says matched -> order completed (decided_by 'auto-verify').
+ * - Hook says mismatch / not found -> the exact old-site message and
+ *   the order stays pending.
+ * - A TrxID already used (pending/approved deposit or pending/completed
+ *   Instant Pay order, same provider) is rejected — never double-credit.
+ * The order's money was paid EXTERNALLY (bKash/Nagad/Rocket), never
+ * from the wallet, so completing it credits NO wallet money. */
+function apiPayVerify(req, res, body) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    if (u.blocked) { errJson(res, 403, 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে — সাপোর্টে যোগাযোগ করুন'); return; }
+    var orderId = String(body.order_id || body.order || '').trim();
+    var provider = String(body.provider || '').toLowerCase();
+    var trxid = String(body.trxid || '').trim().toUpperCase();
+    if (!orderId) { errJson(res, 400, 'অর্ডার আইডি দিন'); return; }
+    if (['bkash', 'nagad', 'rocket'].indexOf(provider) === -1) { errJson(res, 400, 'বিকাশ / নগদ / রকেট বেছে নিন'); return; }
+    if (!validTrxId(provider, trxid)) { errJson(res, 400, 'ট্রান্জ্যাকশন আইডি কমপক্ষে ৬ অক্ষরের হতে হবে'); return; }
+    return dbGet('/orders/' + safeKey(orderId)).then(function (o) {
+      if (!o || String(o.userId) !== String(u.id)) { errJson(res, 404, 'অর্ডার পাওয়া যায়নি'); return null; }
+      if (o.pay_method !== 'instant-trx') { errJson(res, 400, 'এই অর্ডারটি ইনস্ট্যান্ট পে নয়'); return null; }
+      if (o.status !== 'pending') { errJson(res, 400, 'এই অর্ডার ইতিমধ্যে ' + o.status); return null; }
+      /* duplicate TrxID guard: same provider + TrxID already used for a
+       * pending/approved deposit or a pending/completed Instant Pay order */
+      return Promise.all([dbList('/deposits'), dbList('/orders')]).then(function (r) {
+        var dup = false;
+        r[0].forEach(function (d) {
+          if (d.provider === provider && String(d.trxid).toUpperCase() === trxid
+            && (d.status === 'pending' || d.status === 'approved')) { dup = true; }
+        });
+        r[1].forEach(function (x) {
+          if (String(x.id) !== String(o.id) && x.pay_method === 'instant-trx'
+            && String(x.pay_provider || '') === provider && String(x.pay_trxid || '').toUpperCase() === trxid
+            && (x.status === 'pending' || x.status === 'completed')) { dup = true; }
+        });
+        if (dup) { errJson(res, 400, 'এই TrxID দিয়ে ইতিমধ্যে একটি পেমেন্ট আছে', { reason: 'duplicate' }); return null; }
+        o.pay_provider = provider;
+        o.pay_trxid = trxid;
+        o.verify_attempts = int(o.verify_attempts, 0) + 1;
+        o.verify_last = iso();
+        if (!VERIFY_URL) {
+          o.verify_status = 'not_configured';
+          return dbPut('/orders/' + o.id, o).then(function () {
+            audit('instant_verify_not_configured', u.id, o.id + ' ' + provider + ' ' + trxid);
+            ok(res, { order: o, verified: false, reason: 'verify_not_configured',
+              message: 'যাচাই সেবা এখনো চালু হয়নি — অ্যাডমিন দেখছেন' });
+          });
+        }
+        return verifyDeposit({ provider: provider, amount: int(o.price, 0),
+          trxid: trxid, sender: u.phone || '' }).then(function (v) {
+          if (v.state === 'matched') {
+            o.status = 'completed'; o.decided_at = iso(); o.decided_by = 'auto-verify';
+            o.verify_status = 'matched';
+            return dbPut('/orders/' + o.id, o).then(function () {
+              audit('instant_pay_verified', u.id, o.id + ' ' + provider + ' ৳' + o.price + ' ' + trxid);
+              return creditCompletionRewards(o).then(function () {
+                ok(res, { order: o, verified: true, reason: 'matched',
+                  message: 'সফল হয়েছে! পেমেন্ট যাচাই হয়েছে — অর্ডার সম্পন্ন হয়েছে' });
+              });
+            });
+          }
+          if (v.state === 'mismatch') { o.verify_status = 'mismatch'; }
+          return dbPut('/orders/' + o.id, o).then(function () {
+            if (v.state === 'mismatch') {
+              ok(res, { order: o, verified: false, reason: 'not_found',
+                message: 'ট্রানজেকশন আইডি পাওয়া যায়নি। কয়েক মিনিট পর আবার চেষ্টা করুন।' });
+            } else {
+              ok(res, { order: o, verified: false, reason: 'checking',
+                message: 'যাচাই চলছে — একটু পর আবার চেষ্টা করুন' });
+            }
+          });
+        });
       });
     });
   }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
@@ -915,7 +1091,7 @@ function apiDeposit(req, res, body) {
     var trxid = String(body.trxid || '').trim();
     var sender = normPhone(body.sender);
     if (['bkash', 'nagad', 'rocket', 'binance'].indexOf(provider) === -1) { errJson(res, 400, 'bKash / Nagad / Rocket / Binance বেছে নিন'); return; }
-    if (amount < 50 || amount > 25000) { errJson(res, 400, 'অ্যামাউন্ট ৳৫০ থেকে ৳২৫০০০-এর মধ্যে হতে হবে'); return; }
+    if (amount < 10 || amount > 50000) { errJson(res, 400, 'অ্যামাউন্ট ৳১০ থেকে ৳৫০০০০-এর মধ্যে হতে হবে'); return; }
     if (!validTrxId(provider, trxid)) { errJson(res, 400, 'ট্রান্জ্যাকশন আইডি কমপক্ষে ৬ অক্ষরের হতে হবে'); return; }
     if (sender && (sender.length !== 13 || sender.slice(0, 3) !== '880')) { errJson(res, 400, 'সঠিক সেন্ডার নম্বর দিন'); return; }
     /* duplicate TrxID guard: same provider + TrxID already pending/approved */
@@ -1834,9 +2010,18 @@ function adminDecideOrder(req, res, id, body) {
         o.status = 'rejected'; o.decided_at = iso(); o.decided_by = 'master';
         if (body.note) { o.note = String(body.note).slice(0, 300); }
         return dbPut('/orders/' + o.id, o).then(function () {
-          /* refund the wallet — the buyer paid at order time */
+          /* refund the wallet — the buyer paid at order time (wallet
+           * orders only). Instant Pay TrxID orders were paid EXTERNALLY,
+           * never from the wallet, so rejecting one must NOT mint
+           * wallet money — it just stays rejected. */
+          if (o.pay_method === 'instant-trx') {
+            audit('order_reject', 'master', o.productName + ' (instant pay, no wallet refund)');
+            ok(res, { order: o, message: 'অর্ডার বাতিল হয়েছে' });
+            return;
+          }
           return applyWallet(o.userId, int(o.price, 0), 'refund', o.id);
-        }).then(function () {
+        }).then(function (r) {
+          if (o.pay_method === 'instant-trx') { return; }
           audit('order_reject_refund', 'master', o.productName + ' ৳' + o.price + ' ফেরত');
           ok(res, { order: o, message: 'অর্ডার বাতিল — ৳' + o.price + ' ওয়ালেটে ফেরত গেছে' });
         });
@@ -2032,6 +2217,7 @@ var PRETTY_ROUTES = {
   '/account/shop-orders': '/shop-orders.html',
   '/refer': '/refer.html', '/addstock': '/addstock.html', '/ordersbot': '/ordersbot.html',
   '/paymentsuccess': '/paymentsuccess.html', '/paymentfailed': '/paymentfailed.html',
+  '/pay': '/pay.html',
   '/shop-order-success': '/shop-order-success.html',
   '/leaderboard': '/leaderboard.html', '/leaderboard/monthly': '/leaderboard.html',
   '/notice': '/notice.html'
@@ -2106,7 +2292,9 @@ var server = http.createServer(function (req, res) {
       if (method === 'GET' && pathname === '/api/search-suggestions') { return done(apiSearchSuggestions(req, res, query)); }
       if (method === 'GET' && pathname === '/api/recent-orders') { return done(apiRecentOrders(req, res)); }
       if (method === 'POST' && pathname === '/api/coupon/validate') { return done(apiCouponValidate(req, res, body)); }
-      if (method === 'POST' && pathname === '/api/pay/instant') { return done(apiInstantPay(req, res, body)); }
+      if (method === 'POST' && pathname === '/api/pay/instant') { return done(apiInstantPayTrx(req, res, body)); }
+      if (method === 'POST' && pathname === '/api/pay/verify') { return done(apiPayVerify(req, res, body)); }
+      if (method === 'GET' && pathname === '/api/pay/order') { return done(apiPayOrder(req, res, query)); }
       if (method === 'GET' && pathname === '/api/pay/success') { return done(apiPaySuccess(req, res, query)); }
       if (method === 'GET' && pathname === '/api/pay/fail') { return done(apiPayFail(req, res, query)); }
       if (method === 'GET' && pathname === '/api/pay/cancel') { return done(apiPayCancel(req, res, query)); }

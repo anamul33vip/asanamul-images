@@ -123,6 +123,7 @@ function cleanup() {
   jobs.push(del('/users_by_email/' + EMAIL.replace(/\./g, '_')));
   jobs.push(del('/users_by_email/' + EMAIL2.replace(/\./g, '_')));
   jobs.push(del('/users_by_email/' + GOOG_EMAIL.replace(/\./g, '_')));
+  jobs.push(del('/users_by_email/' + ('nohook' + runTag + '@example.com').replace(/\./g, '_')));
   created.products.forEach(function (id) { jobs.push(del('/products/' + id)); });
   created.deposits.forEach(function (id) { jobs.push(del('/deposits/' + id)); });
   created.orders.forEach(function (id) { jobs.push(del('/orders/' + id)); });
@@ -401,11 +402,51 @@ async function main() {
   var roFound = (ro.body.orders || []).some(function (o) { return o.packLabel === '25 Diamond' && o.price === 27; });
   check('recent-orders shows completed order', ro.status === 200 && roFound, JSON.stringify(ro.body).slice(0, 300));
 
-  /* Instant Pay (SSLCommerz): no credentials in test env -> 503 */
+  /* Instant Pay (TrxID gateway, video flow): order create -> pay page,
+   * verify with the stub hook (MATCH* = matched, anything else = not
+   * found). The SSLCommerz hosted checkout stays in the code for later
+   * use but is NOT the live Instant Pay route anymore. */
   var ip = await req('POST', '/api/pay/instant', { product_id: pid, pack_label: '25 Diamond', fields: { 'FF UID': '123456' } }, tok);
-  check('instant pay without creds -> 503', ip.status === 503, JSON.stringify(ip.body));
+  check('instant order create -> pending + pay_url', ip.status === 200 && ip.body.order && ip.body.order.status === 'pending' && ip.body.order.pay_method === 'instant-trx' && ip.body.pay_url === '/pay.html?order=' + ip.body.order.id, JSON.stringify(ip.body));
+  var instOrdId = ip.body.order.id;
+  created.orders.push(instOrdId);
+  check('instant order price 30 (no wallet debit)', ip.body.order.price === 30, JSON.stringify(ip.body.order));
+  var meIp = await req('GET', '/api/me', null, tok);
+  check('wallet unchanged by instant order (still 98)', meIp.status === 200 && meIp.body.user.wallet === 98, JSON.stringify(meIp.body));
   var st = await req('GET', '/api/settings');
-  check('settings instant_pay_enabled false without creds', st.status === 200 && st.body.settings.instant_pay_enabled === false, JSON.stringify(st.body.settings));
+  check('settings instant_pay_enabled true (TrxID flow always on)', st.status === 200 && st.body.settings.instant_pay_enabled === true, JSON.stringify(st.body.settings));
+  var po = await req('GET', '/api/pay/order?order_id=' + instOrdId, null, tok);
+  check('pay order lookup (own order)', po.status === 200 && po.body.order && po.body.order.id === instOrdId, JSON.stringify(po.body));
+  var poBad = await req('GET', '/api/pay/order?order_id=ord_nope', null, tok);
+  check('pay order lookup unknown -> 404', poBad.status === 404);
+  var poNoAuth = await req('GET', '/api/pay/order?order_id=' + instOrdId);
+  check('pay order lookup without login -> 401', poNoAuth.status === 401);
+  var vfFake = await req('POST', '/api/pay/verify', { order_id: instOrdId, provider: 'nagad', trxid: 'FAKE' + runTag.slice(0, 6) }, tok);
+  check('verify fake TrxID -> not_found, order stays pending', vfFake.status === 200 && vfFake.body.verified === false && vfFake.body.reason === 'not_found' && vfFake.body.message === 'ট্রানজেকশন আইডি পাওয়া যায়নি। কয়েক মিনিট পর আবার চেষ্টা করুন।', JSON.stringify(vfFake.body));
+  var poStill = await req('GET', '/api/pay/order?order_id=' + instOrdId, null, tok);
+  check('order still pending after fake verify', poStill.status === 200 && poStill.body.order.status === 'pending', JSON.stringify(poStill.body));
+  var vfMatchTrx = 'MATCH' + runTag.slice(0, 5);
+  var vfMatch = await req('POST', '/api/pay/verify', { order_id: instOrdId, provider: 'nagad', trxid: vfMatchTrx }, tok);
+  check('verify matched TrxID -> order completed', vfMatch.status === 200 && vfMatch.body.verified === true && vfMatch.body.reason === 'matched' && vfMatch.body.order.status === 'completed', JSON.stringify(vfMatch.body));
+  var meIp2 = await req('GET', '/api/me', null, tok);
+  check('wallet unchanged by matched instant pay (still 98)', meIp2.status === 200 && meIp2.body.user.wallet === 98, JSON.stringify(meIp2.body));
+  var ip2 = await req('POST', '/api/pay/instant', { product_id: pid, pack_label: '25 Diamond', fields: { 'FF UID': '123456' } }, tok);
+  created.orders.push(ip2.body.order.id);
+  var vfDup = await req('POST', '/api/pay/verify', { order_id: ip2.body.order.id, provider: 'nagad', trxid: vfMatchTrx }, tok);
+  check('verify duplicate TrxID -> 400 duplicate', vfDup.status === 400 && vfDup.body.reason === 'duplicate', JSON.stringify(vfDup.body));
+  var vfDone = await req('POST', '/api/pay/verify', { order_id: instOrdId, provider: 'nagad', trxid: 'MATCH' + runTag.slice(0, 5) + 'X' }, tok);
+  check('verify on completed order -> 400', vfDone.status === 400, JSON.stringify(vfDone.body));
+  var ipBad = await req('POST', '/api/pay/instant', { product_id: pid, pack_label: 'No Such Pack', fields: { 'FF UID': '123456' } }, tok);
+  check('instant order bad pack -> 400', ipBad.status === 400);
+
+  /* deposit limits (old site: min 10 / max 50000) */
+  var dMin = await req('POST', '/api/deposit', { provider: 'bkash', amount: 10, trxid: 'MIN' + runTag.slice(0, 7), sender: '01817850826' }, tok);
+  check('deposit ৳10 ok (new min)', dMin.status === 200 && dMin.body.deposit && dMin.body.deposit.amount === 10, JSON.stringify(dMin.body));
+  created.deposits.push(dMin.body.deposit.id);
+  var dTooSmall = await req('POST', '/api/deposit', { provider: 'bkash', amount: 9, trxid: 'SMALL' + runTag.slice(0, 5), sender: '01817850826' }, tok);
+  check('deposit ৳9 -> 400', dTooSmall.status === 400, JSON.stringify(dTooSmall.body));
+  var dTooBig = await req('POST', '/api/deposit', { provider: 'bkash', amount: 50001, trxid: 'BIG' + runTag.slice(0, 7), sender: '01817850826' }, tok);
+  check('deposit ৳50001 -> 400', dTooBig.status === 400, JSON.stringify(dTooBig.body));
 
   /* SSLCommerz callbacks without creds: redirect to the right pages */
   var ps = await req('GET', '/api/pay/success?tran_id=' + ordId);
@@ -485,7 +526,7 @@ async function main() {
   var oLvC = await req('POST', '/api/admin/orders/' + oLv.body.order.id, { action: 'complete' }, adminTok);
   check('level order complete', oLvC.status === 200, JSON.stringify(oLvC.body));
   var meLv = await req('GET', '/api/me', null, tok);
-  check('level bonus credited: wallet 98+3=101, level Bronze', meLv.status === 200 && meLv.body.user.wallet === 101 && meLv.body.level && meLv.body.level.name === 'Bronze' && meLv.body.lifetime_spend === 2552, JSON.stringify(meLv.body));
+  check('level bonus credited: wallet 98+3=101, level Bronze', meLv.status === 200 && meLv.body.user.wallet === 101 && meLv.body.level && meLv.body.level.name === 'Bronze' && meLv.body.lifetime_spend === 2582, JSON.stringify(meLv.body)); /* 2582 = 2552 + ৳30 instant-pay order completed earlier (matched verify) */
 
   /* referral bonus: referred user's FIRST completed order pays referrer +500 coins */
   var dR = await req('POST', '/api/deposit', { provider: 'bkash', amount: 100, trxid: 'REF' + runTag.slice(0, 7), sender: '01817850826' }, tok2);
@@ -599,6 +640,64 @@ async function main() {
   check('product 47 pack stock out', p47.status === 200 && p47.body.product.packs[0].in_stock === false, JSON.stringify(p47.body));
   var p67 = await req('GET', '/api/product?id=67');
   check('product 67 Meta Blue pack stock out', p67.status === 200 && p67.body.product.packs[0].in_stock === false, JSON.stringify(p67.body));
+
+  /* verify WITHOUT the hook (no TOPUP_VERIFY_URL env): a second server
+   * instance proves Verify answers verify_not_configured and the order
+   * stays pending for Admin review — never a fake match. */
+  var PORT2 = PORT + 10;
+  var BASE2 = 'http://127.0.0.1:' + PORT2;
+  var server2 = child.spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+    env: Object.assign({}, process.env, { PORT: String(PORT2),
+      TOPUP_ADMIN_USER: ADMIN_USER, TOPUP_ADMIN_PASS: ADMIN_PASS,
+      TOPUP_UID_CHECK_URL: 'http://127.0.0.1:3457/uid',
+      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3457/levelup' }),
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  server2.stdout.on('data', function (d) { process.stdout.write('[srv2] ' + d); });
+  server2.stderr.on('data', function (d) { process.stdout.write('[srv2:err] ' + d); });
+  function req2(method, p, body, token) {
+    return new Promise(function (resolve) {
+      var data = body ? JSON.stringify(body) : null;
+      var o = { method: method, headers: { 'Content-Type': 'application/json' } };
+      if (token) { o.headers.Authorization = 'Bearer ' + token; }
+      var r = http.request(BASE2 + p, o, function (res) {
+        var chunks = [];
+        res.on('data', function (c) { chunks.push(c); });
+        res.on('end', function () {
+          var txt = Buffer.concat(chunks).toString('utf8');
+          var j = null;
+          try { j = JSON.parse(txt); } catch (e) {}
+          resolve({ status: res.statusCode, body: j, text: txt });
+        });
+      });
+      r.on('error', function (e) { resolve({ status: 0, body: null, text: String(e) }); });
+      if (data) { r.write(data); }
+      r.end();
+    });
+  }
+  for (var h2 = 0; h2 < 30; h2++) {
+    var hh = await req2('GET', '/health');
+    if (hh.status === 200) { break; }
+    await wait(500);
+  }
+  var rg2 = await req2('POST', '/api/register', { name: 'NoHook User', email: 'nohook' + runTag + '@example.com', password: 'nohook123' });
+  check('no-hook server: register', rg2.status === 200 && rg2.body.token, JSON.stringify(rg2.body));
+  if (rg2.body && rg2.body.user) { created.users.push(rg2.body.user.id); }
+  var tok2 = rg2.body && rg2.body.token;
+  var ipNH = await req2('POST', '/api/pay/instant', { product_id: pid, pack_label: '25 Diamond', fields: { 'FF UID': '123456' } }, tok2);
+  check('no-hook server: instant order create', ipNH.status === 200 && ipNH.body.order && ipNH.body.order.status === 'pending', JSON.stringify(ipNH.body));
+  if (ipNH.body && ipNH.body.order) {
+    created.orders.push(ipNH.body.order.id);
+    var vfNH = await req2('POST', '/api/pay/verify', { order_id: ipNH.body.order.id, provider: 'bkash', trxid: 'NOHOOK' + runTag.slice(0, 6) }, tok2);
+    check('verify without hook -> verify_not_configured', vfNH.status === 200 && vfNH.body.verified === false && vfNH.body.reason === 'verify_not_configured' && vfNH.body.message === 'যাচাই সেবা এখনো চালু হয়নি — অ্যাডমিন দেখছেন', JSON.stringify(vfNH.body));
+    var poNH = await req2('GET', '/api/pay/order?order_id=' + ipNH.body.order.id, null, tok2);
+    check('order still pending without hook', poNH.status === 200 && poNH.body.order.status === 'pending', JSON.stringify(poNH.body));
+  } else {
+    check('verify without hook -> verify_not_configured', false, 'instant order create failed on no-hook server');
+    check('order still pending without hook', false, 'instant order create failed on no-hook server');
+  }
+  server2.kill();
+  await wait(300);
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   await cleanup();

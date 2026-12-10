@@ -192,6 +192,7 @@ function loadOrders(status) {
       }
       html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(o.productName) + ' — ' + esc(o.packLabel) + '</div>'
         + '<div class="meta">' + fieldsTxt + 'অর্ডার: ' + esc(o.id) + ' • ইউজার: ' + esc(o.userId) + '<br>' + fmtDate(o.created_at)
+        + (o.pay_method === 'instant-trx' ? '<br>⚡ ইনস্ট্যান্ট পে' + (o.pay_provider ? ' • ' + esc(o.pay_provider) : '') + (o.pay_trxid ? ' • TrxID: ' + esc(o.pay_trxid) : '') + (o.verify_status ? ' • যাচাই: ' + esc(o.verify_status) : '') : '')
         + (o.note ? '<br>নোট: ' + esc(o.note) : '') + '</div></div>'
         + '<div style="text-align:right"><div style="font-weight:800;color:#f56b01">' + fmtTk(o.price) + '</div><div style="margin-top:6px">' + statusBadge(o.status) + '</div></div></div>';
       if (o.status === 'pending') {
