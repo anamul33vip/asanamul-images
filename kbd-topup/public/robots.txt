@@ -147,5 +147,5 @@ Disallow: /wishlist
 Disallow: /join
 Disallow: /rfl
 
-Host: https://kbdtopup.com
-Sitemap: https://kbdtopup.com/sitemap.xml
+Host: https://kbd-topup.onrender.com
+Sitemap: https://kbd-topup.onrender.com/sitemap.xml
