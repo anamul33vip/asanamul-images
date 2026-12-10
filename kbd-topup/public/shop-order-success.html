@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>অর্ডার সফল হয়েছে — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <div id="order-box" style="margin-top:30px">
+    <div class="card" style="max-width:560px;margin:0 auto;text-align:center;padding:32px 20px">
+      <h1 class="font-primary" style="font-size:24px">অর্ডার সফল হয়েছে</h1>
+      <p class="page-sub" style="margin-top:10px" id="order-line">লোড হচ্ছে...</p>
+      <div id="order-detail"></div>
+      <div id="review-box" style="margin-top:16px;text-align:left"></div>
+      <a class="btn" href="index.html" style="margin-top:16px">হোমে ফিরে যান</a>
+    </div>
+  </div>
+  <div id="notfound-box" style="display:none;margin-top:30px">
+    <div class="card" style="max-width:560px;margin:0 auto;text-align:center;padding:32px 20px">
+      <h1 class="font-primary" style="font-size:24px">অর্ডারের বিস্তারিত পাওয়া যায়নি</h1>
+      <p class="page-sub" style="margin-top:10px">এই অর্ডার লিংকটি সঠিক নয় অথবা মেয়াদ শেষ। আপনি যদি অর্ডার করে থাকেন, ফোন নম্বরসহ সাপোর্টে যোগাযোগ করুন।</p>
+      <a class="btn" href="index.html" style="margin-top:16px">হোমে ফিরে যান</a>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+var oid = queryParam('order');
+if (!oid) {
+  document.getElementById('order-box').style.display = 'none';
+  document.getElementById('notfound-box').style.display = 'block';
+} else {
+  apiUser('GET', '/api/shop-orders').then(function (d) {
+    var list = (d && d.shop_orders) || [];
+    var found = null;
+    var i;
+    for (i = 0; i < list.length; i++) { if (String(list[i].id) === String(oid)) { found = list[i]; } }
+    if (!found) {
+      document.getElementById('order-box').style.display = 'none';
+      document.getElementById('notfound-box').style.display = 'block';
+      return;
+    }
+    var itemsTxt = '';
+    var firstPid = '';
+    for (i = 0; i < (found.items || []).length; i++) {
+      var it = found.items[i];
+      itemsTxt += esc(it.product_name) + ' — ' + esc(it.pack_label) + ' × ' + it.qty + '<br>';
+      if (!firstPid) { firstPid = it.product_id; }
+    }
+    document.getElementById('order-line').textContent = 'অর্ডার আইডি: ' + found.id;
+    document.getElementById('order-detail').innerHTML = '<p style="color:#475569">' + itemsTxt + '</p>'
+      + '<p style="margin-top:8px">মোট: <b>' + fmtTk(found.total) + '</b> &nbsp; স্ট্যাটাস: ' + statusBadge(found.status) + '</p>'
+      + '<p class="page-sub">ধন্যবাদ! অ্যাডমিন ডেলিভারি করবেন।</p>';
+    if (firstPid && found.status === 'completed') {
+      document.getElementById('review-box').innerHTML = '<h3 class="font-primary">রিভিউ দিন</h3>'
+        + '<p class="page-sub">প্রোডাক্টটি কেমন লেগেছে?</p>'
+        + '<div class="field"><label for="rv-rating">রেটিং (১–৫)</label><input type="number" id="rv-rating" min="1" max="5" value="5"></div>'
+        + '<div class="field"><label for="rv-text">আপনার মতামত</label><textarea id="rv-text" rows="3"></textarea></div>'
+        + '<button class="btn small" id="rv-btn">রিভিউ জমা দিন</button>'
+        + '<p class="hint" id="rv-msg" style="color:#64748b;font-size:13px;margin-top:6px"></p>';
+      document.getElementById('rv-btn').onclick = function () {
+        var rating = parseInt(document.getElementById('rv-rating').value, 10);
+        var text = document.getElementById('rv-text').value.replace(/^\s+|\s+$/g, '');
+        apiUser('POST', '/api/reviews', { product_id: firstPid, order_id: found.id, rating: rating, text: text }).then(function (r) {
+          document.getElementById('rv-msg').textContent = (r && r.success !== false) ? 'রিভিউ দেওয়া হয়েছে — ধন্যবাদ!' : ((r && r.msg) ? r.msg : 'রিভিউ দেওয়া যায়নি');
+        });
+      };
+    } else if (firstPid) {
+      api('GET', '/api/reviews?product_id=' + encodeURIComponent(firstPid)).then(function (r) {
+        var list2 = (r && r.reviews) || [];
+        if (!list2.length) { return; }
+        var html = '<h3 class="font-primary">অন্যান্য রিভিউ</h3>';
+        var j;
+        for (j = 0; j < list2.length && j < 3; j++) {
+          html += '<p style="margin-top:8px"><b>' + esc(list2[j].userName) + '</b> — ' + list2[j].rating + '★<br>' + esc(list2[j].text) + '</p>';
+        }
+        document.getElementById('review-box').innerHTML = html;
+      });
+    }
+  }).catch(function () {
+    document.getElementById('order-box').style.display = 'none';
+    document.getElementById('notfound-box').style.display = 'block';
+  });
+}
+</script>
+</body>
+</html>

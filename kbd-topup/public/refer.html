@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>রেফার করুন — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <h1 class="page-title font-primary">বন্ধুদের রেফার করুন</h1>
+  <p class="page-sub">আপনার লিংক দিয়ে কেউ জয়েন করে প্রথম অর্ডার সম্পন্ন করলে আপনি রেফারেল বোনাস কয়েন পাবেন।</p>
+  <div class="msg" id="msg"></div>
+  <div class="card" id="refer-box"><p class="page-sub">লোড হচ্ছে...</p></div>
+  <div class="card" style="margin-top:16px">
+    <h3 class="font-primary">রেফারেল বোনাস</h3>
+    <p style="margin-top:8px">রেফার করা বন্ধুর প্রথম অর্ডার সম্পন্ন হলে আপনি <b id="ref-bonus">৫০০ কয়েন</b> বোনাস পাবেন।</p>
+    <p>কয়েন রিডিমের সর্বনিম্ন পরিমাণ: <b>৫,০০০ কয়েন</b> (১০০ কয়েন = ৳১)।</p>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('profile');
+if (!requireLogin('refer.html')) { /* redirected */ }
+apiUser('GET', '/api/me').then(function (d) {
+  if (!d || d.success === false || !d.user) {
+    showMsg(document.getElementById('msg'), 'লগইন করুন', 'err');
+    return;
+  }
+  var link = window.location.origin + '/?ref=' + encodeURIComponent(d.user.id);
+  document.getElementById('refer-box').innerHTML = '<p><b>আপনার রেফারেল লিংক:</b></p>'
+    + '<p style="word-break:break-all;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.5rem;padding:10px">' + esc(link) + '</p>'
+    + '<button class="btn" id="copy-ref">লিংক কপি করুন</button>';
+  document.getElementById('copy-ref').onclick = function () {
+    var done = function () { toast('লিংক কপি হয়েছে'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, done);
+    } else { done(); }
+  };
+});
+api('GET', '/api/settings').then(function (d) {
+  var s = (d && d.settings) || {};
+  if (s.referral_bonus_coins !== undefined) {
+    document.getElementById('ref-bonus').textContent = s.referral_bonus_coins + ' কয়েন';
+  }
+});
+</script>
+</body>
+</html>

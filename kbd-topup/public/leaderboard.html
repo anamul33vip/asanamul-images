@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Leaderboard — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+<main class="container">
+  <h1 class="page-title font-primary">Leaderboard</h1>
+  <p class="page-sub">Top 100 Spend — Explore the highest lifetime spenders. Rankings use the same rank system as your profile.</p>
+
+  <section class="lb-card">
+    <div class="lb-head"><div><h3>Leaderboard</h3><p>Ranked by Spend Points</p></div></div>
+    <div id="lb-all-body"></div>
+  </section>
+
+  <section class="lb-card">
+    <div class="lb-head"><div><h3>Monthly Leaderboard</h3><p>Top spenders this month</p></div></div>
+    <div id="lb-monthly-body"></div>
+  </section>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+loadTicker();
+function renderBoard(hostId, period) {
+  var host = document.getElementById(hostId);
+  api('GET', '/api/leaderboard?period=' + period).then(function (d) {
+    var users = (d && d.users) || [];
+    if (!users.length) {
+      host.innerHTML = '<div class="empty" style="border:none">এখনো কেউ নেই — প্রথম টপার হোন!</div>';
+      return;
+    }
+    var html = '';
+    var i;
+    if (users.length >= 3) {
+      var top = [users[1], users[0], users[2]];
+      var cls = ['second', 'first', 'third'];
+      html += '<div class="podium">';
+      for (i = 0; i < 3; i++) {
+        var u = top[i];
+        var letter = String(u.name || '?').charAt(0).toUpperCase();
+        html += '<div class="pod ' + cls[i] + '"><div class="lb-avatar" style="margin:0 auto">' + esc(letter) + '<span class="rank-badge">' + (i === 0 ? 2 : (i === 1 ? 1 : 3)) + '</span></div>'
+          + '<p class="lb-name" style="margin-top:8px;font-weight:700">' + esc(u.name) + '</p>'
+          + '<p class="lb-val" style="color:#00008b;font-weight:700">' + fmtTk(u.total) + '</p></div>';
+      }
+      html += '</div>';
+    }
+    html += '<table class="lb-table"><thead><tr><th>Rank</th><th>Player</th><th>Tier</th><th>Spend Points</th></tr></thead><tbody>';
+    for (i = 0; i < users.length; i++) {
+      var rank = i + 1;
+      var label = rank === 1 ? 'TOP-1' : String(rank);
+      var tier = users[i].tier || tierForSpend(users[i].total);
+      html += '<tr><td><b>' + esc(label) + '</b></td><td>' + esc(users[i].name) + '</td><td>' + (tier ? '<span class="lb-tier">' + esc(tier) + '</span>' : '—') + '</td><td><b>' + fmtTk(users[i].total) + '</b></td></tr>';
+    }
+    html += '</tbody></table>';
+    host.innerHTML = html;
+  });
+}
+renderBoard('lb-all-body', 'all');
+var isMonthlyPage = window.location.pathname.indexOf('/monthly') !== -1 || queryParam('period') === 'monthly';
+renderBoard('lb-monthly-body', 'monthly');
+if (isMonthlyPage) {
+  document.querySelector('h1.page-title').textContent = 'Monthly Leaderboard';
+}
+</script>
+</body>
+</html>

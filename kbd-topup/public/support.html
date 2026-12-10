@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>সাপোর্ট — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+<main class="container">
+  <h1 class="page-title font-primary">সাপোর্ট</h1>
+  <p class="page-sub">যেকোনো সমস্যায় আমাদের সাথে যোগাযোগ করুন।</p>
+
+  <div class="card">
+    <h3 class="font-primary">Follow Us</h3>
+    <p style="margin:10px 0">যেকোন সমস্যায় এখানে ক্লিক করে আমাদের Whatsapp HelpLine এ মেসেজ দিন।</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn" id="wa-help" href="https://wa.me/8801817850826" target="_blank" rel="noopener">WhatsApp HelpLine</a>
+      <a class="btn orange" href="https://youtu.be/JeG9JSmOmDs" target="_blank" rel="noopener">কিভাবে টপআপ করবেন — ভিডিও দেখুন ▶</a>
+    </div>
+    <p style="margin:14px 0 6px">ফেসবুক পেজের লিংক শীঘ্রই আসছে।</p>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3 class="font-primary">Contact Us</h3>
+    <p style="margin:10px 0">ইমেইল: <a href="mailto:khelobangladeshtopup@gmail.com">khelobangladeshtopup@gmail.com</a></p>
+    <p style="margin:10px 0">ফোন: যে কোনো সমস্যা সমাধানের জন্য <a href="https://t.me/crackffpanel" target="_blank" rel="noopener">টেলিগ্রামে SMS করুন</a>।</p>
+    <p style="margin:10px 0">সাপোর্ট সময়: <span id="support-hours">8:00AM - 12:00PM</span></p>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+loadTicker();
+api('GET', '/api/settings').then(function (d) {
+  var s = (d && d.settings) || {};
+  if (s.whatsapp) { document.getElementById('wa-help').href = s.whatsapp; }
+  if (s.support_hours) { document.getElementById('support-hours').textContent = s.support_hours; }
+});
+</script>
+</body>
+</html>

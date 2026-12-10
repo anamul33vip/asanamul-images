@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>পণ্য খুঁজুন — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+<main class="container">
+  <h1 class="page-title font-primary">পণ্য খুঁজুন</h1>
+  <p class="page-sub">শপে খুঁজতে উপরে পণ্যের নাম লিখুন।</p>
+  <div class="field" style="max-width:560px">
+    <input type="text" id="q" placeholder="পণ্যের নাম লিখুন...">
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="grid" id="results"></div>
+  <div id="empty" class="empty" style="display:none">কোনো পণ্য পাওয়া যায়নি। অন্য নামে খুঁজে দেখুন।</div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+loadTicker();
+var input = document.getElementById('q');
+var timer = null;
+function doSearch(q) {
+  q = (q || '').replace(/^\s+|\s+$/g, '');
+  var host = document.getElementById('results');
+  var empty = document.getElementById('empty');
+  if (q.length < 2) { host.innerHTML = ''; empty.style.display = 'none'; return; }
+  api('GET', '/api/search?q=' + encodeURIComponent(q)).then(function (d) {
+    var list = (d && d.products) || [];
+    if (!list.length) { host.innerHTML = ''; empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+    var html = '';
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var p = list[i];
+      var min = minPackPrice(p);
+      html += '<div class="product-card" onclick="window.location.href=\'product.html?id=' + encodeURIComponent(p.id) + '\'">'
+        + thumbHtml(p) + '<h3>' + esc(p.name) + '</h3>'
+        + (min > 0 ? '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>' : '') + '</div>';
+    }
+    host.innerHTML = html;
+  });
+}
+input.oninput = function () {
+  if (timer) { clearTimeout(timer); }
+  timer = setTimeout(function () { doSearch(input.value); }, 300);
+};
+var startQ = queryParam('q');
+if (startQ) { input.value = startQ; doSearch(startQ); }
+</script>
+</body>
+</html>

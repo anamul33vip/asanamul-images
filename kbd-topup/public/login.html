@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>লগইন — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <div class="form" style="margin-top:30px">
+    <div class="box-form" style="padding:24px">
+      <h1 class="font-primary" style="font-size:24px;text-align:center">লগইন</h1>
+      <p class="page-sub" style="text-align:center">আপনার অ্যাকাউন্টে লগইন করুন</p>
+      <div class="msg" id="msg"></div>
+      <div class="field">
+        <label for="identifier">ইমেইল অথবা মোবাইল নম্বর</label>
+        <input type="text" id="identifier" placeholder="example@gmail.com অথবা 01XXXXXXXXX">
+        <div class="hint">ইমেইল (যেমন example@gmail.com) অথবা মোবাইল নম্বর (01XXXXXXXXX) — যেকোনো একটা দিন।</div>
+      </div>
+      <div class="field">
+        <label for="password">পাসওয়ার্ড</label>
+        <input type="password" id="password" placeholder="পাসওয়ার্ড দিন">
+      </div>
+      <button class="btn block" id="login-btn">লগইন করুন</button>
+      <p style="text-align:center;margin:14px 0 8px;color:#64748b;font-size:14px">অথবা</p>
+      <button class="btn block ghost" id="google-btn" type="button">Google দিয়ে সাইন ইন</button>
+      <p style="text-align:center;margin-top:14px;color:#64748b;font-size:14px">অ্যাকাউন্ট নেই? <a href="register.html">রেজিস্টার করুন</a></p>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('profile');
+var msgEl = document.getElementById('msg');
+var next = queryParam('next') || 'account.html';
+document.getElementById('google-btn').onclick = function () {
+  toast('Google সাইন-ইন শীঘ্রই আসছে');
+};
+document.getElementById('login-btn').onclick = function () {
+  hideMsg(msgEl);
+  var ident = document.getElementById('identifier').value.replace(/^\s+|\s+$/g, '');
+  var pw = document.getElementById('password').value;
+  if (!ident) { showMsg(msgEl, 'ইমেইল অথবা মোবাইল নম্বর দিন', 'err'); return; }
+  if (!pw) { showMsg(msgEl, 'পাসওয়ার্ড দিন', 'err'); return; }
+  var btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'লগইন হচ্ছে...';
+  api('POST', '/api/login', { identifier: ident, password: pw }).then(function (d) {
+    btn.disabled = false; btn.textContent = 'লগইন করুন';
+    if (!d || d.success === false || !d.token) {
+      showMsg(msgEl, (d && d.msg) ? d.msg : 'লগইন করা যায়নি', 'err');
+      return;
+    }
+    setToken(d.token);
+    postRefIfAny();
+    window.location.href = next;
+  });
+};
+document.getElementById('password').onkeydown = function (e) {
+  if (e.keyCode === 13) { document.getElementById('login-btn').onclick(); }
+};
+</script>
+</body>
+</html>

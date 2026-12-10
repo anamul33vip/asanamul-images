@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>প্রোডাক্ট — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+<main class="container">
+  <div class="msg" id="msg"></div>
+  <div id="loading"><p class="page-sub">লোড হচ্ছে...</p></div>
+  <div id="product-box" style="display:none">
+    <div class="box-form">
+      <div style="padding:16px">
+        <div class="product-detail">
+          <div id="p-thumb"></div>
+          <div>
+            <h1 class="font-primary" id="p-name" style="font-size:22px;color:#020617"></h1>
+            <p style="color:#64748b;font-size:14px;margin:4px 0 12px" id="p-sub"></p>
+            <div class="wallet-bar" id="wallet-bar" style="display:none">
+              <span class="wlabel">আপনার ওয়ালেট ব্যালেন্স</span>
+              <span class="wval" id="wallet-val"></span>
+              <a class="btn small" href="addmoney.html">অ্যাড মানি</a>
+            </div>
+            <div class="wallet-bar" id="coins-bar" style="display:none">
+              <span class="wlabel">আপনার কয়েন</span>
+              <span class="wval" id="coins-val"></span>
+            </div>
+            <button class="btn small ghost" id="wish-btn" type="button">♡ উইশলিস্টে যোগ করুন</button>
+            <button class="btn small ghost" id="cart-btn" type="button" style="display:none">🛒 কার্টে যোগ করুন</button>
+          </div>
+        </div>
+      </div>
+      <div style="border-top:1px solid #e2e8f0">
+        <h2 class="font-primary" style="font-size:17px;color:#020617;padding:16px 16px 0">১. রিচার্জ নির্বাচন করুন</h2>
+        <div class="pack-grid" id="pack-list"></div>
+      </div>
+      <div style="border-top:1px solid #e2e8f0;padding:16px" id="fields-wrap">
+        <h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:10px">২. অ্যাকাউন্ট তথ্য</h2>
+        <div id="fields-box"></div>
+        <button class="btn small ghost" id="check-name-btn" type="button" style="margin-top:4px">প্লেয়ারের নাম চেক করতে ক্লিক করুন</button>
+        <p class="hint" id="check-name-msg" style="color:#64748b;font-size:13px;margin-top:6px"></p>
+        <div id="levelup-box" style="display:none;margin-top:10px">
+          <button class="btn small ghost" id="levelup-btn" type="button">লেভেল আপ চেক করুন</button>
+          <p class="hint" id="levelup-msg" style="color:#64748b;font-size:13px;margin-top:6px"></p>
+        </div>
+      </div>
+      <div style="border-top:1px solid #e2e8f0;padding:16px">
+        <h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:10px">৩. পেমেন্ট পদ্ধতি</h2>
+        <div id="pay-methods"></div>
+        <div id="total-box" style="margin-top:12px;font-size:15px"></div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <input type="text" id="coupon-code" placeholder="কুপন কোড থাকলে লিখুন" style="flex:1">
+          <button class="btn small" id="coupon-btn" type="button">Apply</button>
+        </div>
+        <p class="hint" id="coupon-msg" style="color:#64748b;font-size:13px;margin-top:6px">Have a coupon? Apply code for instant savings</p>
+        <button class="btn block" id="order-btn" style="margin-top:14px">অর্ডার করুন</button>
+        <div id="guest-box" style="display:none;margin-top:14px;text-align:center">
+          <p style="color:#475569;font-size:14px">কিনতে হলে লগইন করুন</p>
+          <a class="btn" id="guest-login-btn" href="login.html">লগইন</a>
+        </div>
+      </div>
+      <div style="border-top:1px solid #e2e8f0;padding:16px">
+        <h2 class="font-primary" style="font-size:17px;color:#020617;margin-bottom:10px">৪. নিয়ম ও শর্তাবলী</h2>
+        <p id="p-desc" style="color:#475569;font-size:14px;margin-bottom:8px"></p>
+        <p><a href="page.html?p=terms">নিয়ম ও শর্তাবলী দেখুন</a></p>
+      </div>
+    </div>
+    <div id="order-done" style="display:none;margin-top:16px"></div>
+
+    <div class="card" style="margin-top:16px">
+      <h3 class="font-primary">কিভাবে অর্ডার করবেন ?</h3>
+      <ol class="howto">
+        <li><span class="step-circle">১</span><span>উপরে থেকে আপনার পছন্দের প্যাকেজটি বেছে নিন।</span></li>
+        <li><span class="step-circle">২</span><span>সঠিক Player ID / তথ্য লিখুন — ভুল আইডি দিলে ডায়মন্ড যাবে না, এর দায় KBD TopUp নেবে না।</span></li>
+        <li><span class="step-circle">৩</span><span>“অর্ডার করুন” চাপুন — টাকা আপনার ওয়ালেট ব্যালেন্স থেকে কাটা হবে।</span></li>
+        <li><span class="step-circle">৪</span><span>অর্ডার পেন্ডিং থাকবে; অ্যাডমিন ডেলিভারি করলে স্ট্যাটাস “সম্পন্ন” হবে।</span></li>
+      </ol>
+    </div>
+
+    <div class="section" id="related-wrap" style="display:none">
+      <h2 class="section-title">সম্পর্কিত আইটেম</h2>
+      <div class="grid" id="related-list"></div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+loadTicker();
+var pid = queryParam('id') || (pathSegment(0) === 'topup' ? pathSegment(1) : '');
+var product = null;
+var selectedPack = '';
+var selectedPackIdx = -1;
+var myWallet = null;
+var instantEnabled = false;
+var payMethod = 'wallet';
+var couponPct = 0;
+var couponCode = '';
+var msgEl = document.getElementById('msg');
+
+function isCoinProduct() {
+  var packs = (product && product.packs) || [];
+  var i;
+  for (i = 0; i < packs.length; i++) { if (packCoins(packs[i]) > 0) { return true; } }
+  return false;
+}
+function packDisplayPrice(pk) {
+  if (packCoins(pk) > 0) { return packCoins(pk) + ' কয়েন'; }
+  return fmtPriceTk(packPrice(pk));
+}
+function currentPrice() {
+  if (selectedPackIdx < 0 || !product) { return 0; }
+  var pk = (product.packs || [])[selectedPackIdx];
+  if (!pk) { return 0; }
+  if (packCoins(pk) > 0) { return 0; }
+  var pr = packPrice(pk);
+  if (couponPct > 0) { pr = Math.max(1, Math.round(pr * (100 - couponPct) / 100)); }
+  return pr;
+}
+function renderTotal() {
+  var host = document.getElementById('total-box');
+  if (selectedPackIdx < 0 || !product) { host.innerHTML = ''; return; }
+  var pk = (product.packs || [])[selectedPackIdx];
+  if (packCoins(pk) > 0) {
+    host.innerHTML = '<b>প্রোডাক্ট কিনতে আপনার প্রয়োজন ' + packCoins(pk) + ' কয়েন</b>'
+      + (myWallet !== null ? '<br><span style="color:#64748b;font-size:13px">আপনার কয়েন: ' + (document.getElementById('coins-val').textContent || '') + '</span>' : '');
+    return;
+  }
+  var pr = packPrice(pk);
+  var final = currentPrice();
+  var html = '<b>প্রোডাক্ট কিনতে আপনার প্রয়োজন tk ' + final + ' TK</b>';
+  if (couponPct > 0) { html += ' <span style="color:#15803d">(কুপনে ' + couponPct + '% ছাড় — আগের দাম ' + pr + ' TK)</span>'; }
+  if (myWallet !== null) {
+    html += '<br><span style="color:#64748b;font-size:13px">আপনার অ্যাকাউন্ট ব্যালেন্স: ' + fmtTk(myWallet);
+    if (myWallet < final) { html += ' — <b style="color:#b91c1c">অপর্যাপ্ত ব্যালেন্স</b>'; }
+    html += '</span>';
+  }
+  host.innerHTML = html;
+}
+function renderPayMethods() {
+  var host = document.getElementById('pay-methods');
+  if (isCoinProduct()) {
+    host.innerHTML = '<p style="color:#475569;font-size:14px">এই প্রোডাক্টটি শুধুমাত্র <b>কয়েন</b> দিয়ে কেনা যায়। ডেইলি ক্লেইম ও স্পিন থেকে কয়েন জমান।</p>';
+    return;
+  }
+  var html = '<label style="display:block;margin-bottom:8px"><input type="radio" name="paym" value="wallet"' + (payMethod === 'wallet' ? ' checked' : '') + '> ওয়ালেট পে</label>';
+  if (instantEnabled) {
+    html += '<label style="display:block;margin-bottom:8px"><input type="radio" name="paym" value="instant"' + (payMethod === 'instant' ? ' checked' : '') + '> ইনস্ট্যান্ট পে</label>';
+  }
+  host.innerHTML = html;
+  var radios = host.getElementsByTagName('input');
+  var i;
+  for (i = 0; i < radios.length; i++) {
+    radios[i].onchange = function () { payMethod = this.value; };
+  }
+}
+function renderPacks() {
+  var host = document.getElementById('pack-list');
+  var packs = product.packs || [];
+  if (!packs.length) {
+    host.innerHTML = '<div class="empty">এই প্রোডাক্টের কোনো প্যাক নেই।</div>';
+    return;
+  }
+  var html = '';
+  var i;
+  for (i = 0; i < packs.length; i++) {
+    var pk = packs[i];
+    var out = (pk.in_stock === false);
+    var sel = (selectedPack === String(pk.label)) ? ' selected' : '';
+    var cls = 'pack-card' + sel + (out ? ' out' : '');
+    var click = out ? '' : ' onclick="selectPack(this, ' + i + ')"';
+    html += '<button type="button" class="' + cls + '"' + click + (out ? ' disabled' : '') + '>'
+      + '<span style="display:flex;align-items:center;min-width:0"><span class="dot"></span><span><span class="pack-label">' + esc(pk.label) + '</span>'
+      + '<br><span class="pack-stock' + (out ? ' out' : '') + '">' + packStockText(pk) + '</span>'
+      + '<br><span class="pack-coins">' + packCoinEarn(pk) + ' কয়েন জিতুন</span></span></span>'
+      + '<span class="pack-right"><span class="pack-price">' + packDisplayPrice(pk) + '</span></span></button>';
+  }
+  host.innerHTML = html;
+}
+function selectPack(el, idx) {
+  selectedPackIdx = idx;
+  selectedPack = String((product.packs || [])[idx].label);
+  var cards = document.getElementById('pack-list').getElementsByClassName('pack-card');
+  var i;
+  for (i = 0; i < cards.length; i++) {
+    if (cards[i].disabled) { continue; }
+    cards[i].className = 'pack-card';
+  }
+  el.className = 'pack-card selected';
+  hideMsg(msgEl);
+  renderTotal();
+}
+function renderFields() {
+  var host = document.getElementById('fields-box');
+  var fields = product.fields || [];
+  if (!fields.length) { host.innerHTML = ''; return; }
+  var html = '';
+  var i;
+  for (i = 0; i < fields.length; i++) {
+    html += '<div class="field"><label>' + esc(fields[i]) + ' *</label>'
+      + '<input type="text" id="field-' + i + '" placeholder="' + esc(fields[i]) + '"></div>';
+  }
+  host.innerHTML = html;
+  var hasUid = false;
+  for (i = 0; i < fields.length; i++) {
+    if (fields[i].indexOf('আইডি') !== -1 || fields[i].indexOf('ID') !== -1 || fields[i].indexOf('UID') !== -1) { hasUid = true; }
+  }
+  document.getElementById('check-name-btn').style.display = hasUid ? '' : 'none';
+  document.getElementById('levelup-box').style.display = (String(product.id) === '42') ? 'block' : 'none';
+}
+function refreshWallet() {
+  if (!getToken()) { return; }
+  apiUser('GET', '/api/me').then(function (d) {
+    if (d && d.user) {
+      myWallet = d.user.wallet;
+      document.getElementById('wallet-bar').style.display = 'flex';
+      document.getElementById('wallet-val').textContent = fmtTk(myWallet);
+      document.getElementById('coins-bar').style.display = 'flex';
+      document.getElementById('coins-val').textContent = (d.user.coins || 0) + ' কয়েন';
+      renderTotal();
+    }
+  });
+}
+function loadRelated() {
+  api('GET', '/api/products').then(function (d) {
+    if (!d || !d.products) { return; }
+    var rel = [];
+    var i;
+    for (i = 0; i < d.products.length; i++) {
+      var p = d.products[i];
+      if (String(p.id) !== String(product.id) && String(p.category_id) === String(product.category_id)) { rel.push(p); }
+    }
+    if (!rel.length) { return; }
+    var host = document.getElementById('related-list');
+    var html = '';
+    for (i = 0; i < rel.length && i < 7; i++) {
+      var min = minPackPrice(rel[i]);
+      html += '<div class="product-card" onclick="window.location.href=\'product.html?id=' + encodeURIComponent(rel[i].id) + '\'">'
+        + thumbHtml(rel[i]) + '<h3>' + esc(rel[i].name) + '</h3>'
+        + (min > 0 ? '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>' : '') + '</div>';
+    }
+    host.innerHTML = html;
+    document.getElementById('related-wrap').style.display = 'block';
+  });
+}
+function getFieldValues() {
+  var fields = {};
+  var missing = [];
+  var fl = product.fields || [];
+  var i;
+  for (i = 0; i < fl.length; i++) {
+    var inp = document.getElementById('field-' + i);
+    var v = inp ? inp.value.replace(/^\s+|\s+$/g, '') : '';
+    if (!v) { missing.push(fl[i]); } else { fields[fl[i]] = v; }
+  }
+  return { fields: fields, missing: missing };
+}
+function getUidValue() {
+  var v = getFieldValues();
+  var keys = Object.keys(v.fields);
+  return keys.length ? v.fields[keys[0]] : '';
+}
+
+if (!pid) {
+  document.getElementById('loading').innerHTML = '<div class="empty">প্রোডাক্ট বেছে নেওয়া হয়নি। <a href="index.html">হোমে ফিরুন</a></div>';
+} else {
+  api('GET', '/api/product?id=' + encodeURIComponent(pid)).then(function (d) {
+    if (!d || d.success === false || !d.product) {
+      document.getElementById('loading').innerHTML = '<div class="empty">' + esc((d && d.msg) ? d.msg : 'প্রোডাক্ট পাওয়া যায়নি') + ' <a href="index.html">হোমে ফিরুন</a></div>';
+      return;
+    }
+    product = d.product;
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('product-box').style.display = 'block';
+    document.title = product.name + ' — KBD TopUp';
+    document.getElementById('p-name').textContent = product.name;
+    document.getElementById('p-sub').textContent = 'Top up for ' + product.name;
+    document.getElementById('p-desc').textContent = product.description || '';
+    document.getElementById('p-thumb').innerHTML = thumbHtml(product);
+    var packs = product.packs || [];
+    var i;
+    for (i = 0; i < packs.length; i++) {
+      if (packs[i].in_stock !== false) { selectedPackIdx = i; selectedPack = String(packs[i].label); break; }
+    }
+    renderPacks();
+    renderFields();
+    if (String(product.category) === 'Shop') {
+      document.getElementById('cart-btn').style.display = '';
+    }
+    if (!getToken()) {
+      document.getElementById('order-btn').style.display = 'none';
+      document.getElementById('guest-box').style.display = 'block';
+      document.getElementById('guest-login-btn').href = 'login.html?next=' + encodeURIComponent('product.html?id=' + pid);
+    }
+    api('GET', '/api/settings').then(function (s) {
+      instantEnabled = !!(s && s.settings && s.settings.instant_pay_enabled);
+      payMethod = instantEnabled ? 'instant' : 'wallet';
+      renderPayMethods();
+      renderTotal();
+    });
+    refreshWallet();
+    loadRelated();
+  });
+}
+
+document.getElementById('check-name-btn').onclick = function () {
+  var uidVal = getUidValue();
+  var msg = document.getElementById('check-name-msg');
+  if (!uidVal) { msg.textContent = 'প্রথমে UID লিখুন'; return; }
+  msg.textContent = 'চেক করা হচ্ছে...';
+  api('POST', '/api/uid-check', { uid: uidVal }).then(function (d) {
+    if (d && d.success !== false && d.name) { msg.textContent = 'প্লেয়ারের নাম: ' + d.name; return; }
+    msg.textContent = (d && d.msg) ? d.msg : 'এই UID-তে কোনো প্লেয়ার পাওয়া যায়নি';
+  });
+};
+document.getElementById('levelup-btn').onclick = function () {
+  var uidVal = getUidValue();
+  var msg = document.getElementById('levelup-msg');
+  if (!uidVal) { msg.textContent = 'প্রথমে UID লিখুন'; return; }
+  msg.textContent = 'চেক করা হচ্ছে...';
+  api('POST', '/api/levelup-check', { product_id: '42', player_id: uidVal }).then(function (d) {
+    if (d && d.success !== false && d.data) {
+      var info = d.data;
+      msg.textContent = (info.message || info.msg || 'লেভেল চেক হয়েছে');
+      return;
+    }
+    msg.textContent = (d && d.msg) ? d.msg : 'লেভেল চেক করা যায়নি — একটু পর আবার চেষ্টা করুন';
+  });
+};
+document.getElementById('coupon-btn').onclick = function () {
+  var code = document.getElementById('coupon-code').value.replace(/^\s+|\s+$/g, '');
+  var msg = document.getElementById('coupon-msg');
+  if (!code) { msg.textContent = 'কুপন কোড লিখুন'; return; }
+  msg.textContent = 'যাচাই করা হচ্ছে...';
+  api('POST', '/api/coupon/validate', { code: code }).then(function (d) {
+    if (d && d.success !== false && d.valid) {
+      couponPct = parseInt(d.discount_pct, 10) || 0;
+      couponCode = code.toUpperCase();
+      msg.textContent = 'কুপন প্রয়োগ হয়েছে — ' + couponPct + '% ছাড়!';
+      renderTotal();
+      return;
+    }
+    couponPct = 0;
+    couponCode = '';
+    msg.textContent = (d && d.msg) ? d.msg : 'কুপন কোডটি সঠিক নয়';
+    renderTotal();
+  });
+};
+document.getElementById('wish-btn').onclick = function () {
+  if (!product) { return; }
+  var list = [];
+  try { list = JSON.parse(localStorage.getItem('topup_wishlist') || '[]'); } catch (e) { list = []; }
+  var found = false;
+  var i;
+  for (i = 0; i < list.length; i++) { if (String(list[i]) === String(product.id)) { found = true; } }
+  if (found) {
+    var next = [];
+    for (i = 0; i < list.length; i++) { if (String(list[i]) !== String(product.id)) { next.push(list[i]); } }
+    list = next;
+    toast('উইশলিস্ট থেকে সরানো হয়েছে');
+  } else {
+    list.push(product.id);
+    toast('উইশলিস্টে যোগ হয়েছে');
+  }
+  try { localStorage.setItem('topup_wishlist', JSON.stringify(list)); } catch (e) {}
+};
+document.getElementById('cart-btn').onclick = function () {
+  if (!product || selectedPackIdx < 0) { showMsg(msgEl, 'একটি প্যাকেজ বেছে নিন', 'err'); return; }
+  var pk = (product.packs || [])[selectedPackIdx];
+  if (!pk || pk.in_stock === false) { showMsg(msgEl, 'এই প্যাকটি স্টক আউট', 'err'); return; }
+  var cart = [];
+  try { cart = JSON.parse(localStorage.getItem('topup_cart') || '[]'); } catch (e) { cart = []; }
+  var found = false;
+  var i;
+  for (i = 0; i < cart.length; i++) {
+    if (String(cart[i].product_id) === String(product.id) && String(cart[i].pack_label) === String(pk.label)) {
+      cart[i].qty = (parseInt(cart[i].qty, 10) || 1) + 1;
+      found = true;
+    }
+  }
+  if (!found) {
+    cart.push({ product_id: product.id, product_name: product.name, pack_label: pk.label, price: packPrice(pk), qty: 1 });
+  }
+  try { localStorage.setItem('topup_cart', JSON.stringify(cart)); } catch (e) {}
+  toast('কার্টে যোগ হয়েছে');
+};
+document.getElementById('order-btn').onclick = function () {
+  hideMsg(msgEl);
+  if (!product) { return; }
+  if (!getToken()) {
+    window.location.href = 'login.html?next=' + encodeURIComponent('product.html?id=' + pid);
+    return;
+  }
+  if (selectedPackIdx < 0) { showMsg(msgEl, 'একটি প্যাকেজ বেছে নিন', 'err'); return; }
+  var pk = (product.packs || [])[selectedPackIdx];
+  if (pk.in_stock === false) { showMsg(msgEl, 'এই প্যাকটি স্টক আউট', 'err'); return; }
+  var fv = getFieldValues();
+  if (fv.missing.length) { showMsg(msgEl, 'এই তথ্যগুলো দিন: ' + fv.missing.join(', '), 'err'); return; }
+  var btn = document.getElementById('order-btn');
+  btn.disabled = true;
+  btn.textContent = 'অর্ডার হচ্ছে...';
+  var done = function () { btn.disabled = false; btn.textContent = 'অর্ডার করুন'; };
+  if (isCoinProduct()) {
+    apiUser('POST', '/api/orderscoin', { product_id: product.id, pack_label: selectedPack, fields: fv.fields }).then(function (d) {
+      done();
+      if (!d || d.success === false) { showMsg(msgEl, (d && d.msg) ? d.msg : 'অর্ডার করা যায়নি', 'err'); return; }
+      showOrderDone(d.order);
+      refreshWallet();
+    });
+    return;
+  }
+  if (payMethod === 'instant') {
+    apiUser('POST', '/api/pay/instant', { product_id: product.id, pack_label: selectedPack, fields: fv.fields, coupon_code: couponCode }).then(function (d) {
+      done();
+      if (!d || d.success === false) { showMsg(msgEl, (d && d.msg) ? d.msg : 'অর্ডার করা যায়নি', 'err'); return; }
+      if (d.payment_url) { window.location.href = d.payment_url; return; }
+      showOrderDone(d.order);
+      refreshWallet();
+    });
+    return;
+  }
+  apiUser('POST', '/api/order', { product_id: product.id, pack_label: selectedPack, fields: fv.fields, coupon_code: couponCode }).then(function (d) {
+    done();
+    if (!d || d.success === false) {
+      var m = (d && d.msg) ? d.msg : 'অর্ডার করা যায়নি';
+      if (d && d.need) { m += ' (' + fmtTk(d.need) + ' কম আছে)'; }
+      showMsg(msgEl, m, 'err');
+      return;
+    }
+    showOrderDone(d.order);
+    refreshWallet();
+  });
+};
+function showOrderDone(o) {
+  document.getElementById('order-done').style.display = 'block';
+  var priceTxt = (o.price_coins ? o.price_coins + ' কয়েন' : fmtTk(o.price));
+  document.getElementById('order-done').innerHTML = '<div class="card"><h3>অর্ডার সফল হয়েছে!</h3>'
+    + '<p>অর্ডার আইডি: <b>' + esc(o.id) + '</b></p>'
+    + '<p>প্রোডাক্ট: <b>' + esc(o.productName) + '</b> — ' + esc(o.packLabel) + '</p>'
+    + '<p>দাম: <b>' + priceTxt + '</b> &nbsp; স্ট্যাটাস: ' + statusBadge(o.status) + '</p>'
+    + '<p class="page-sub">অ্যাডমিন ডেলিভারি করবেন। অর্ডারের অবস্থা দেখুন:</p>'
+    + '<a class="btn" href="orders.html">আমার অর্ডার দেখুন</a></div>';
+  showMsg(msgEl, 'অর্ডার হয়েছে', 'ok');
+  window.scrollTo(0, document.getElementById('order-done').offsetTop);
+}
+</script>
+</body>
+</html>

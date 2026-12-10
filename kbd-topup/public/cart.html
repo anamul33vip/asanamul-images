@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>শপিং কার্ট — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+<main class="container">
+  <h1 class="page-title font-primary">শপিং কার্ট</h1>
+  <p class="page-sub">এক জায়গায় আইটেম, ডেলিভারি বিবরণ এবং পেমেন্ট রিভিউ করুন।</p>
+  <div class="msg" id="msg"></div>
+  <div id="cart-box"></div>
+  <div id="checkout-box" style="display:none">
+    <div class="card form" style="max-width:560px">
+      <h3 class="font-primary">ডেলিভারি বিবরণ</h3>
+      <div class="field"><label for="co-name">আপনার নাম</label><input type="text" id="co-name"></div>
+      <div class="field"><label for="co-phone">ফোন নম্বর</label><input type="tel" id="co-phone" placeholder="01XXXXXXXXX" maxlength="11"></div>
+      <div class="field"><label for="co-address">সম্পূর্ণ ঠিকানা</label><textarea id="co-address" rows="3"></textarea></div>
+      <div class="field"><label>পেমেন্ট পদ্ধতি</label>
+        <label style="display:block;margin-bottom:6px"><input type="radio" name="co-pay" value="wallet" checked> ওয়ালেট পে</label>
+        <label style="display:block"><input type="radio" name="co-pay" value="cod"> ক্যাশ অন ডেলিভারি</label>
+      </div>
+      <div id="co-total" style="font-size:16px;margin:10px 0"></div>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="co-coupon" placeholder="কুপন কোড" style="flex:1">
+        <button class="btn small" id="co-coupon-btn" type="button">Apply</button>
+      </div>
+      <p class="hint" id="co-coupon-msg" style="color:#64748b;font-size:13px;margin-top:6px"></p>
+      <button class="btn block" id="co-submit" style="margin-top:14px">অর্ডার করুন</button>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('cart');
+loadTicker();
+var msgEl = document.getElementById('msg');
+var couponPct = 0;
+
+function getCart() {
+  try { return JSON.parse(localStorage.getItem('topup_cart') || '[]'); } catch (e) { return []; }
+}
+function saveCart(c) {
+  try { localStorage.setItem('topup_cart', JSON.stringify(c)); } catch (e) {}
+}
+function cartTotal(cart) {
+  var t = 0;
+  var i;
+  for (i = 0; i < cart.length; i++) { t += (parseInt(cart[i].price, 10) || 0) * (parseInt(cart[i].qty, 10) || 1); }
+  if (couponPct > 0) { t = Math.max(1, Math.round(t * (100 - couponPct) / 100)); }
+  return t;
+}
+function renderCart() {
+  var cart = getCart();
+  var host = document.getElementById('cart-box');
+  var coBox = document.getElementById('checkout-box');
+  if (!cart.length) {
+    host.innerHTML = '<div class="empty">০ আইটেম — আপনার কার্ট খালি।<br><br><a class="btn" href="index.html">শপিং চালিয়ে যান</a></div>';
+    coBox.style.display = 'none';
+    return;
+  }
+  var html = '';
+  var i;
+  for (i = 0; i < cart.length; i++) {
+    var it = cart[i];
+    var qty = parseInt(it.qty, 10) || 1;
+    var price = parseInt(it.price, 10) || 0;
+    html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(it.product_name) + ' — ' + esc(it.pack_label) + '</div>'
+      + '<div class="meta">' + fmtTk(price) + ' × ' + qty + ' = <b>' + fmtTk(price * qty) + '</b></div></div>'
+      + '<div style="text-align:right"><button class="btn small ghost" onclick="changeQty(' + i + ', -1)">−</button> '
+      + '<b>' + qty + '</b> <button class="btn small ghost" onclick="changeQty(' + i + ', 1)">+</button> '
+      + '<button class="btn small danger" onclick="removeItem(' + i + ')">সরান</button></div></div></div>';
+  }
+  html += '<div style="text-align:right;font-size:17px;margin-top:10px">মোট: <b>' + fmtTk(cartTotal(cart)) + '</b></div>';
+  host.innerHTML = html;
+  coBox.style.display = 'block';
+  document.getElementById('co-total').innerHTML = 'মোট দিতে হবে: <b>' + fmtTk(cartTotal(cart)) + '</b> (ডেলিভারি চার্জ ৳০)';
+}
+function changeQty(i, d) {
+  var cart = getCart();
+  cart[i].qty = Math.max(1, (parseInt(cart[i].qty, 10) || 1) + d);
+  saveCart(cart);
+  renderCart();
+}
+function removeItem(i) {
+  var cart = getCart();
+  cart.splice(i, 1);
+  saveCart(cart);
+  renderCart();
+}
+renderCart();
+if (getToken()) {
+  apiUser('GET', '/api/addresses').then(function (d) {
+    var list = (d && d.addresses) || [];
+    var def = null;
+    var i;
+    for (i = 0; i < list.length; i++) { if (list[i].is_default) { def = list[i]; } }
+    if (!def && list.length) { def = list[0]; }
+    if (def) {
+      document.getElementById('co-name').value = def.name || '';
+      document.getElementById('co-phone').value = (def.phone || '').replace(/^880/, '0');
+      document.getElementById('co-address').value = def.address || '';
+    }
+  });
+}
+document.getElementById('co-coupon-btn').onclick = function () {
+  var code = document.getElementById('co-coupon').value.replace(/^\s+|\s+$/g, '');
+  var msg = document.getElementById('co-coupon-msg');
+  if (!code) { msg.textContent = 'কুপন কোড লিখুন'; return; }
+  api('POST', '/api/coupon/validate', { code: code }).then(function (d) {
+    if (d && d.success !== false && d.valid) {
+      couponPct = parseInt(d.discount_pct, 10) || 0;
+      msg.textContent = 'কুপন প্রয়োগ হয়েছে — ' + couponPct + '% ছাড়!';
+      renderCart();
+      return;
+    }
+    couponPct = 0;
+    msg.textContent = (d && d.msg) ? d.msg : 'কুপন কোডটি সঠিক নয়';
+    renderCart();
+  });
+};
+document.getElementById('co-submit').onclick = function () {
+  hideMsg(msgEl);
+  if (!getToken()) {
+    window.location.href = 'login.html?next=' + encodeURIComponent('cart.html');
+    return;
+  }
+  var cart = getCart();
+  if (!cart.length) { showMsg(msgEl, 'কার্ট খালি', 'err'); return; }
+  var name = document.getElementById('co-name').value.replace(/^\s+|\s+$/g, '');
+  var phone = document.getElementById('co-phone').value.replace(/[^0-9]/g, '');
+  var address = document.getElementById('co-address').value.replace(/^\s+|\s+$/g, '');
+  if (!name || !phone || !address) { showMsg(msgEl, 'নাম, ফোন ও ঠিকানা দিন', 'err'); return; }
+  var pay = 'wallet';
+  var radios = document.getElementsByName('co-pay');
+  var i;
+  for (i = 0; i < radios.length; i++) { if (radios[i].checked) { pay = radios[i].value; } }
+  var items = [];
+  for (i = 0; i < cart.length; i++) {
+    items.push({ product_id: cart[i].product_id, pack_label: cart[i].pack_label, qty: cart[i].qty });
+  }
+  var btn = document.getElementById('co-submit');
+  btn.disabled = true; btn.textContent = 'অর্ডার হচ্ছে...';
+  apiUser('POST', '/api/shoporder', { items: items, name: name, phone: phone, address: address, pay_method: pay }).then(function (d) {
+    btn.disabled = false; btn.textContent = 'অর্ডার করুন';
+    if (!d || d.success === false) { showMsg(msgEl, (d && d.msg) ? d.msg : 'অর্ডার করা যায়নি', 'err'); return; }
+    saveCart([]);
+    window.location.href = 'shop-order-success.html?order=' + encodeURIComponent(d.shop_order.id);
+  });
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>নোটিশ — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <h1 class="page-title font-primary">নোটিশ</h1>
+  <p class="page-sub">KBD TopUp-এর সব নোটিশ ও ঘোষণা।</p>
+  <div id="notice-list"><p class="page-sub">লোড হচ্ছে...</p></div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+var host = document.getElementById('notice-list');
+var html = '';
+api('GET', '/api/settings').then(function (s) {
+  if (s && s.settings && s.settings.notice) {
+    html += '<div class="card" style="border-left:4px solid #fbbf24;margin-bottom:10px"><div>' + esc(s.settings.notice) + '</div><div class="page-sub" style="margin:6px 0 0">স্থায়ী নোটিশ</div></div>';
+  }
+  return api('GET', '/api/notices');
+}).then(function (d) {
+  var list = (d && d.notices) || [];
+  var i;
+  for (i = 0; i < list.length; i++) {
+    html += '<div class="card" style="border-left:4px solid #fbbf24;margin-bottom:10px"><div>' + esc(list[i].text) + '</div>'
+      + '<div class="page-sub" style="margin:6px 0 0">' + fmtDate(list[i].created_at) + '</div></div>';
+  }
+  if (!html) { host.innerHTML = '<div class="empty">এখনো কোনো নোটিশ নেই।</div>'; return; }
+  host.innerHTML = html;
+});
+</script>
+</body>
+</html>
