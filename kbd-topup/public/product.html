@@ -35,6 +35,7 @@
               <span class="wlabel">আপনার কয়েন</span>
               <span class="wval" id="coins-val"></span>
             </div>
+            <div id="offer-box" style="display:none"></div>
             <button class="btn small ghost" id="wish-btn" type="button">♡ উইশলিস্টে যোগ করুন</button>
             <button class="btn small ghost" id="cart-btn" type="button" style="display:none">🛒 কার্টে যোগ করুন</button>
           </div>
@@ -108,6 +109,7 @@ var instantEnabled = false;
 var payMethod = 'wallet';
 var couponPct = 0;
 var couponCode = '';
+var pendingOffers = [];
 var msgEl = document.getElementById('msg');
 
 function isCoinProduct() {
@@ -125,6 +127,8 @@ function currentPrice() {
   var pk = (product.packs || [])[selectedPackIdx];
   if (!pk) { return 0; }
   if (packCoins(pk) > 0) { return 0; }
+  var off = offerForPack(selectedPackIdx);
+  if (off) { return parseInt(off.price, 10) || 0; }
   var pr = packPrice(pk);
   if (couponPct > 0) { pr = Math.max(1, Math.round(pr * (100 - couponPct) / 100)); }
   return pr;
@@ -141,13 +145,61 @@ function renderTotal() {
   var pr = packPrice(pk);
   var final = currentPrice();
   var html = '<b>প্রোডাক্ট কিনতে আপনার প্রয়োজন tk ' + final + ' TK</b>';
-  if (couponPct > 0) { html += ' <span style="color:#15803d">(কুপনে ' + couponPct + '% ছাড় — আগের দাম ' + pr + ' TK)</span>'; }
+  var off2 = offerForPack(selectedPackIdx);
+  if (off2) { html += ' <span style="color:#b91c1c">(স্পিন অফার প্রয়োগ হয়েছে — আগের দাম ' + pr + ' TK)</span>'; }
+  else if (couponPct > 0) { html += ' <span style="color:#15803d">(কুপনে ' + couponPct + '% ছাড় — আগের দাম ' + pr + ' TK)</span>'; }
   if (myWallet !== null) {
     html += '<br><span style="color:#64748b;font-size:13px">আপনার অ্যাকাউন্ট ব্যালেন্স: ' + fmtTk(myWallet);
     if (myWallet < final) { html += ' — <b style="color:#b91c1c">অপর্যাপ্ত ব্যালেন্স</b>'; }
     html += '</span>';
   }
   host.innerHTML = html;
+}
+/* Spin offer (old site: "আপনি জিতেছেন!" / "স্পিন অফার প্রয়োগ হয়েছে").
+ * A pending offer for this product+pack replaces the pack price. */
+function offerForPack(idx) {
+  if (!product || idx < 0) { return null; }
+  var pk = (product.packs || [])[idx];
+  if (!pk) { return null; }
+  var i;
+  for (i = 0; i < pendingOffers.length; i++) {
+    var o = pendingOffers[i];
+    if (String(o.product_id) === String(product.id) && String(o.pack) === String(pk.label)) { return o; }
+  }
+  return null;
+}
+function renderOfferBox() {
+  var host = document.getElementById('offer-box');
+  if (!host) { return; }
+  var o = offerForPack(selectedPackIdx);
+  if (o) {
+    host.style.display = 'block';
+    host.innerHTML = '<div class="offer-box"><span class="offer-badge">আপনি জিতেছেন!</span>'
+      + '<b>স্পিন অফার প্রয়োগ হয়েছে</b>'
+      + '<p>আপনার বিশেষ অফার মূল্য ' + fmtTk(o.price) + ' এই প্যাকেজে প্রয়োগ করা হয়েছে।</p></div>';
+    return;
+  }
+  var anyForProduct = false;
+  var i;
+  for (i = 0; i < pendingOffers.length; i++) {
+    if (String(pendingOffers[i].product_id) === String(product.id)) { anyForProduct = true; }
+  }
+  if (anyForProduct) {
+    host.style.display = 'block';
+    host.innerHTML = '<div class="offer-box"><p>আপনার অফার মূল্য ব্যবহার করতে যে প্যাকেজটি জিতেছেন সেটি নির্বাচন করুন।</p></div>';
+    return;
+  }
+  host.style.display = 'none';
+  host.innerHTML = '';
+}
+function loadSpinOffers() {
+  if (!getToken()) { return; }
+  apiUser('GET', '/api/spin/status').then(function (d) {
+    pendingOffers = (d && d.pending_offers) || [];
+    renderOfferBox();
+    renderPacks();
+    renderTotal();
+  });
 }
 function renderPayMethods() {
   var host = document.getElementById('pay-methods');
@@ -181,11 +233,14 @@ function renderPacks() {
     var sel = (selectedPack === String(pk.label)) ? ' selected' : '';
     var cls = 'pack-card' + sel + (out ? ' out' : '');
     var click = out ? '' : ' onclick="selectPack(this, ' + i + ')"';
+    var off = offerForPack(i);
+    var priceHtml = packDisplayPrice(pk);
+    if (off) { priceHtml = '<s style="color:#94a3b8">' + packDisplayPrice(pk) + '</s> <span style="color:#b91c1c">' + fmtPriceTk(off.price) + '</span>'; }
     html += '<button type="button" class="' + cls + '"' + click + (out ? ' disabled' : '') + '>'
       + '<span style="display:flex;align-items:center;min-width:0"><span class="dot"></span><span><span class="pack-label">' + esc(pk.label) + '</span>'
       + '<br><span class="pack-stock' + (out ? ' out' : '') + '">' + packStockText(pk) + '</span>'
       + '<br><span class="pack-coins">' + packCoinEarn(pk) + ' কয়েন জিতুন</span></span></span>'
-      + '<span class="pack-right"><span class="pack-price">' + packDisplayPrice(pk) + '</span></span></button>';
+      + '<span class="pack-right"><span class="pack-price">' + priceHtml + '</span></span></button>';
   }
   host.innerHTML = html;
 }
@@ -200,6 +255,7 @@ function selectPack(el, idx) {
   }
   el.className = 'pack-card selected';
   hideMsg(msgEl);
+  renderOfferBox();
   renderTotal();
 }
 function renderFields() {
@@ -312,6 +368,7 @@ if (!pid) {
     });
     refreshWallet();
     loadRelated();
+    loadSpinOffers();
   });
 }
 

@@ -682,12 +682,18 @@ function loadSettings() {
       + '<div class="field"><label>রেফারেল বোনাস কয়েন</label><input type="number" id="st-refbonus" value="' + (s.referral_bonus_coins || 500) + '"></div>'
       + '<div class="field"><label>রিডিম রেট (কয়েন প্রতি ৳১)</label><input type="number" id="st-rate" value="' + (s.coin_redeem_rate || 100) + '"></div>'
       + '<div class="field"><label>স্পিন পুরস্কার (কমা দিয়ে, কয়েন)</label><input type="text" id="st-prizes" value="' + esc(prizes) + '"></div>'
+      + '<div class="check-row"><input type="checkbox" id="st-spinwheel"' + (String(s.spin_wheel_enabled) !== '0' ? ' checked' : '') + '><label for="st-spinwheel">লাকি স্পিন হুইল চালু</label></div>'
+      + '<div class="field"><label>স্পিন অফার (JSON — প্রতিটি: {"product_id":"47","pack":"প্যাকের নাম","price":49})</label><textarea id="st-offers" rows="3">' + esc(JSON.stringify(s.spin_offers || [])) + '</textarea></div>'
       + '<h3 class="font-primary" style="margin-top:16px">বোনাস লেভেল</h3>'
       + lvHtml
       + '<button class="btn" onclick="saveSettings()">সেটিংস সেভ করুন</button></div>';
   });
 }
 function saveSettings() {
+  var offersRaw = document.getElementById('st-offers').value;
+  var offersOk = true;
+  try { JSON.parse(offersRaw); } catch (e) { offersOk = offersRaw.indexOf('|') !== -1 || offersRaw.replace(/^\s+|\s+$/g, '') === ''; }
+  if (!offersOk) { showMsg(msgEl, 'স্পিন অফার JSON ঠিক নেই — {"product_id":"47","pack":"প্যাকের নাম","price":49} এইভাবে লিখুন', 'err'); return; }
   var body = {
     site_name: document.getElementById('st-name').value.replace(/^\s+|\s+$/g, ''),
     bkash: document.getElementById('st-bkash').value.replace(/^\s+|\s+$/g, ''),
@@ -710,7 +716,9 @@ function saveSettings() {
     min_redeem: parseInt(document.getElementById('st-minredeem').value, 10) || 5000,
     referral_bonus_coins: parseInt(document.getElementById('st-refbonus').value, 10) || 500,
     coin_redeem_rate: parseInt(document.getElementById('st-rate').value, 10) || 100,
-    spin_prizes: document.getElementById('st-prizes').value
+    spin_prizes: document.getElementById('st-prizes').value,
+    spin_wheel_enabled: document.getElementById('st-spinwheel').checked ? '1' : '0',
+    spin_offers: document.getElementById('st-offers').value
   };
   var li;
   for (li = 1; li <= 5; li++) {

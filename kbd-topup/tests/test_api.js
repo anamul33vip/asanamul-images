@@ -441,6 +441,11 @@ async function main() {
   var meCoins1 = await req('GET', '/api/me', null, tok);
   var coinsAfterSpin = meCoins1.body.user.coins;
   check('coins after claim+spin = 50+prize', coinsAfterSpin === 50 + sp1.body.prize, JSON.stringify(meCoins1.body));
+  /* spin status carries wheel segments (coins + offer prizes) and history */
+  var spSt = await req('GET', '/api/spin/status', null, tok);
+  check('spin status has wheel segments incl offers', spSt.status === 200 && Array.isArray(spSt.body.segments) && spSt.body.segments.length >= 5 && spSt.body.segments.some(function (g) { return g.kind === 'offer'; }) && Array.isArray(spSt.body.history), JSON.stringify(spSt.body).slice(0, 300));
+  check('spin status history has the spin result', spSt.status === 200 && (spSt.body.history || []).some(function (e) { return e.kind === sp1.body.kind && (e.prize === sp1.body.prize || e.price === sp1.body.offer_price); }), JSON.stringify(spSt.body.history || []).slice(0, 300));
+  check('spin result has kind + segment + count', sp1.status === 200 && (sp1.body.kind === 'coins' || sp1.body.kind === 'offer') && typeof sp1.body.segment === 'number' && sp1.body.segment_count === spSt.body.segments.length, JSON.stringify(sp1.body).slice(0, 300));
 
   /* coin order without enough coins -> 400 (product 46 needs 5000) */
   var oc0 = await req('POST', '/api/orderscoin', { product_id: '46', pack_label: '25 Diamond 💎', fields: { 'এখানে আইডি কোড দিন ।': '123456' } }, tok);
@@ -519,6 +524,34 @@ async function main() {
   var meSo2 = await req('GET', '/api/me', null, tok);
   check('wallet back to 41 after shop refund', meSo2.status === 200 && meSo2.body.user.wallet === 41, JSON.stringify(meSo2.body));
 
+  /* spin offer: seed a pending offer, direct order pays the offer price */
+  var offerEntry = { id: 'spin_test_' + runTag, date: new Date().toISOString(), kind: 'offer',
+    prize: 0, label: 'অফার ৳11', status: 'pending', product_id: '30',
+    pack: '25 Diamond💎', price: 11,
+    product_name: 'FF (UID) TOPUP (BD)',
+    expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString() };
+  var seedOffer = await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/users/' + userId + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spin_history: [offerEntry] }) });
+  check('seed pending spin offer on user', seedOffer.status === 200, 'got ' + seedOffer.status);
+  var oOff = await req('POST', '/api/order', { product_id: '30', pack_label: '25 Diamond💎', fields: { 'এখানে আইডি কোড দিন ।': '123456' } }, tok);
+  check('order uses spin offer price 11 (was 21)', oOff.status === 200 && oOff.body.order && oOff.body.order.price === 11 && oOff.body.order.spin_offer === true, JSON.stringify(oOff.body).slice(0, 300));
+  if (oOff.body && oOff.body.order) { created.orders.push(oOff.body.order.id); }
+  var meOff = await req('GET', '/api/me', null, tok);
+  check('wallet 41-11=30 after offer order', meOff.status === 200 && meOff.body.user.wallet === 30, JSON.stringify(meOff.body).slice(0, 200));
+  var spH = await req('GET', '/api/spin/status', null, tok);
+  check('offer marked claimed in spin history', spH.status === 200 && (spH.body.history || []).some(function (e) { return e.id === offerEntry.id && e.status === 'claimed'; }), JSON.stringify(spH.body.history || []).slice(0, 300));
+  /* spin offer: shop order applies offer to one unit only */
+  var offerEntry2 = { id: 'spin_test2_' + runTag, date: new Date().toISOString(), kind: 'offer',
+    prize: 0, label: 'অফার ৳10', status: 'pending', product_id: pid,
+    pack: '25 Diamond', price: 10, product_name: 'TEST Product',
+    expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString() };
+  var seedOffer2 = await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/users/' + userId + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spin_history: [offerEntry2] }) });
+  check('seed pending spin offer 2 on user', seedOffer2.status === 200, 'got ' + seedOffer2.status);
+  var soOff = await req('POST', '/api/shoporder', { items: [{ product_id: pid, pack_label: '25 Diamond', qty: 1 }], name: 'Test User', phone: '01300000000', address: 'Dhaka', pay_method: 'wallet' }, tok);
+  check('shop order uses spin offer price 10 (was 30)', soOff.status === 200 && soOff.body.shop_order && soOff.body.shop_order.total === 10 && soOff.body.shop_order.spin_offer === true, JSON.stringify(soOff.body).slice(0, 300));
+  if (soOff.body && soOff.body.shop_order) { created.shopOrders.push(soOff.body.shop_order.id); }
+  var meOff2 = await req('GET', '/api/me', null, tok);
+  check('wallet 30-10=20 after shop offer order', meOff2.status === 200 && meOff2.body.user.wallet === 20, JSON.stringify(meOff2.body).slice(0, 200));
+
   /* addresses: create -> list -> delete */
   var ad1 = await req('POST', '/api/addresses', { label: 'বাড়ি', name: 'Test User', phone: '01300000000', address: 'Dhaka, Bangladesh', is_default: true }, tok);
   check('address create', ad1.status === 200 && ad1.body.address && ad1.body.address.id, JSON.stringify(ad1.body));
@@ -540,8 +573,8 @@ async function main() {
   check('review on someone elses order -> 404', rvBad.status === 404, JSON.stringify(rvBad.body));
 
   /* admin settings: new keys editable */
-  var stSet = await req('POST', '/api/admin/settings', { contact_email: 'khelobangladeshtopup@gmail.com', coin_redeem_rate: 100, referral_bonus_coins: 500, spin_prizes: [0, 10, 50, 100, 500] }, adminTok);
-  check('admin settings new keys save', stSet.status === 200 && stSet.body.settings.contact_email === 'khelobangladeshtopup@gmail.com' && stSet.body.settings.referral_bonus_coins === 500, JSON.stringify(stSet.body));
+  var stSet = await req('POST', '/api/admin/settings', { contact_email: 'khelobangladeshtopup@gmail.com', coin_redeem_rate: 100, referral_bonus_coins: 500, spin_prizes: [0, 10, 50, 100, 500], spin_wheel_enabled: '1', spin_offers: [{ product_id: '30', pack: '25 Diamond💎', price: 11 }, { product_id: '41', pack: 'Weekly 🎫', price: 99 }] }, adminTok);
+  check('admin settings new keys save', stSet.status === 200 && stSet.body.settings.contact_email === 'khelobangladeshtopup@gmail.com' && stSet.body.settings.referral_bonus_coins === 500 && stSet.body.settings.spin_wheel_enabled === '1' && Array.isArray(stSet.body.settings.spin_offers) && stSet.body.settings.spin_offers.length === 2, JSON.stringify(stSet.body));
   var stPub = await req('GET', '/api/settings');
   check('public settings exposes contact_email + registration_open', stPub.status === 200 && stPub.body.settings.contact_email === 'khelobangladeshtopup@gmail.com' && stPub.body.settings.registration_open === true, JSON.stringify(stPub.body));
 

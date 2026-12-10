@@ -174,6 +174,22 @@ async function main() {
   var srHtml = await req('GET', '/search.html');
   check('search card uses cardPriceHtml', srHtml.status === 200 && srHtml.text.indexOf('cardPriceHtml(p)') !== -1, 'got ' + srHtml.status);
 
+  /* lucky spin wheel + Our Mobile App section (static markup checks) */
+  check('index.html: lucky spin promo card', ixHtml.status === 200 && ixHtml.text.indexOf('লাকি স্পিন') !== -1 && ixHtml.text.indexOf('account.html#spin-wheel') !== -1, 'got ' + ixHtml.status);
+  check('index.html: Our Mobile App section + install button', ixHtml.status === 200 && ixHtml.text.indexOf('Our Mobile App') !== -1 && ixHtml.text.indexOf('অ্যাপ ইনস্টল করুন') !== -1 && ixHtml.text.indexOf('installApp()') !== -1, 'got ' + ixHtml.status);
+  check('app.js: footer Our Mobile App panel', appJs.status === 200 && appJs.text.indexOf('Our Mobile App') !== -1 && appJs.text.indexOf('installApp') !== -1, 'got ' + appJs.status);
+  var accHtml = await req('GET', '/account.html');
+  check('account.html: spin wheel section + canvas + history', accHtml.status === 200 && accHtml.text.indexOf('id="spin-wheel"') !== -1 && accHtml.text.indexOf('wheel-canvas') !== -1 && accHtml.text.indexOf('স্পিন হিস্টোরি') !== -1, 'got ' + accHtml.status);
+  check('account.html: spin history wiring + old strings', accHtml.status === 200 && accHtml.text.indexOf('/api/spin/status') !== -1 && accHtml.text.indexOf('spin-history') !== -1 && accHtml.text.indexOf('জিতেননি') !== -1 && accHtml.text.indexOf('আপনি জিতেছেন!') !== -1 && accHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1, 'got ' + accHtml.status);
+  var pdHtml = await req('GET', '/product.html');
+  check('product.html: spin offer box + strings', pdHtml.status === 200 && pdHtml.text.indexOf('id="offer-box"') !== -1 && pdHtml.text.indexOf('আপনি জিতেছেন!') !== -1 && pdHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1 && pdHtml.text.indexOf('/api/spin/status') !== -1, 'got ' + pdHtml.status);
+  var ctHtml = await req('GET', '/cart.html');
+  check('cart.html: spin offer price wiring', ctHtml.status === 200 && ctHtml.text.indexOf('/api/spin/status') !== -1 && ctHtml.text.indexOf('স্পিন অফার প্রয়োগ হয়েছে') !== -1, 'got ' + ctHtml.status);
+  var cssTxt = await req('GET', '/style.css');
+  check('style.css: wheel + offer + app styles', cssTxt.status === 200 && cssTxt.text.indexOf('.wheel-card') !== -1 && cssTxt.text.indexOf('.offer-box') !== -1 && cssTxt.text.indexOf('.app-section') !== -1 && cssTxt.text.indexOf('.spin-promo') !== -1, 'got ' + cssTxt.status);
+  var admHtml = await req('GET', '/admin.html');
+  check('admin.html: spin settings UI', admHtml.status === 200 && admHtml.text.indexOf('spin_wheel_enabled') !== -1 && admHtml.text.indexOf('spin_offers') !== -1 && admHtml.text.indexOf('স্পিন হুইল') !== -1, 'got ' + admHtml.status);
+
   /* --- journey: register -> login -> browse -> product -> uid -> add money -> order -> admin --- */
   var al = await req('POST', '/api/admin/login', { user: ADMIN_USER, pass: ADMIN_PASS });
   check('admin login', al.status === 200 && al.body.token);

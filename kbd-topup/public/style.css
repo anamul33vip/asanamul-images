@@ -332,3 +332,24 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .cat-card:hover { border-color: #f56b01; background: #fff7ed; }
 .cat-card h3 { font-size: 16px; color: #020617; margin: 8px 0 4px; }
 .cat-card p { font-size: 13px; color: #64748b; }
+
+/* ---------- lucky spin wheel + app section (2026-12-10) ---------- */
+.spin-promo { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #7c3aed, #db2777); color: #fff; border-radius: .75rem; padding: 14px 16px; box-shadow: 0 8px 24px rgba(124, 58, 237, .25); }
+.spin-promo:hover { text-decoration: none; filter: brightness(1.08); }
+.spin-promo-ico { font-size: 30px; }
+.spin-promo b { display: block; font-size: 17px; }
+.spin-promo small { color: #fde68a; font-size: 13px; }
+.spin-promo-go { margin-left: auto; font-weight: 800; white-space: nowrap; }
+.wheel-card { text-align: center; padding: 18px 12px; }
+.wheel-wrap { position: relative; width: 300px; max-width: 100%; margin: 0 auto; }
+.wheel-pointer { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); z-index: 5; color: #b91c1c; font-size: 26px; line-height: 1; text-shadow: 0 2px 4px rgba(0, 0, 0, .25); }
+#wheel-canvas { width: 100%; height: auto; display: block; }
+.wheel-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; border-radius: 9999px; width: 74px; height: 74px; padding: 0; font-weight: 800; }
+.wheel-center:disabled { opacity: .6; }
+.offer-box { background: #fef3c7; border: 1px solid #f59e0b; border-radius: .75rem; padding: 12px 14px; margin-top: 12px; text-align: left; }
+.offer-box p { color: #92400e; font-size: 13px; margin: 6px 0 0; }
+.offer-badge { display: inline-block; background: #dc2626; color: #fff; font-weight: 800; font-size: 12px; border-radius: 9999px; padding: 3px 10px; margin-right: 6px; }
+.app-section { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; padding: 18px 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.play-badge { background: #000; }
+.play-badge small { color: #fff; font-size: 10px; letter-spacing: .08em; }
+.play-badge b { font-size: 17px; }

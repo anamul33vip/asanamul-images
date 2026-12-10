@@ -40,7 +40,7 @@
       <div class="msg" id="coin-msg"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
         <button class="btn small gold" id="daily-btn">ডেইলি ক্লেইম (+৫০)</button>
-        <button class="btn small" id="spin-btn">ফ্রি স্পিন</button>
+        <button class="btn small" id="spin-btn">🎡 লাকি স্পিন</button>
       </div>
       <div class="field" style="margin-top:14px">
         <label for="redeem-coins">কয়েন রিডিম (কমপক্ষে ৫,০০০ কয়েন — ১০০ কয়েন = ৳১)</label>
@@ -63,6 +63,24 @@
       <button class="btn block" id="pw-btn">পাসওয়ার্ড বদলান</button>
     </div>
   </div>
+
+  <section class="section" id="spin-wheel">
+    <h2 class="section-title">🎡 লাকি স্পিন</h2>
+    <p class="page-sub">প্রতিদিন একবার ফ্রি স্পিন — কয়েন বা বিশেষ অফার মূল্য জিতুন!</p>
+    <div class="card wheel-card">
+      <div class="wheel-wrap">
+        <div class="wheel-pointer">▼</div>
+        <canvas id="wheel-canvas" width="300" height="300"></canvas>
+        <button class="btn wheel-center" id="wheel-spin-btn" type="button">স্পিন</button>
+      </div>
+      <div class="msg" id="wheel-msg"></div>
+      <div id="wheel-offer"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3 class="font-primary">স্পিন হিস্টোরি</h3>
+      <div id="spin-history"><p class="page-sub">লোড হচ্ছে...</p></div>
+    </div>
+  </section>
 
   <section class="section">
     <h2 class="section-title">ওয়ালেট লেনদেন</h2>
@@ -106,7 +124,7 @@ function loadProfile() {
       + '<p><b>মোট ডিপোজিট:</b> ' + (d.deposits || 0) + ' টি &nbsp; <b>মোট অর্ডার:</b> ' + (d.orders || 0) + ' টি</p>';
     document.getElementById('profile-box').innerHTML = html;
     document.getElementById('coins-box').innerHTML = '<p><b>আপনার কয়েন:</b> <span style="font-weight:800;font-size:19px">' + (u.coins || 0) + '</span></p>'
-      + '<p class="page-sub">প্রতিদিন ডেইলি ক্লেইমে ৫০ কয়েন, ফ্রি স্পিনে ০–৫০০ কয়েন। ৫,০০০ কয়েন = ৳৫০ ওয়ালেট।</p>';
+      + '<p class="page-sub">প্রতিদিন ডেইলি ক্লেইমে ৫০ কয়েন, ফ্রি স্পিনে ০–৫০০ কয়েন বা বিশেষ অফার মূল্য জিতুন। ৫,০০০ কয়েন = ৳৫০ ওয়ালেট।</p>';
   });
 }
 function loadTx() {
@@ -134,6 +152,11 @@ function loadTx() {
 }
 loadProfile();
 loadTx();
+loadWheel();
+if (window.location.hash === '#spin-wheel') {
+  var sw = document.getElementById('spin-wheel');
+  if (sw && sw.scrollIntoView) { setTimeout(function () { sw.scrollIntoView(); }, 300); }
+}
 
 var coinMsgEl = document.getElementById('coin-msg');
 document.getElementById('daily-btn').onclick = function () {
@@ -144,12 +167,145 @@ document.getElementById('daily-btn').onclick = function () {
     loadProfile();
   });
 };
+/* ---------- lucky spin wheel ---------- */
+var wheelSegs = [];
+var wheelRot = 0;
+var wheelSpinning = false;
+var wheelColors = ['#f56b01', '#00008b', '#16a34a', '#dc2626', '#7c3aed', '#0891b2', '#ca8a04', '#be185d'];
+function drawWheel() {
+  var cv = document.getElementById('wheel-canvas');
+  if (!cv || !cv.getContext) { return; }
+  var ctx = cv.getContext('2d');
+  var cx = 150, cy = 150, r = 146;
+  ctx.clearRect(0, 0, 300, 300);
+  var n = wheelSegs.length;
+  if (!n) {
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#e2e8f0'; ctx.fill();
+    ctx.fillStyle = '#64748b'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('স্পিন বন্ধ আছে', cx, cy);
+    return;
+  }
+  var seg = Math.PI * 2 / n;
+  var i, a0, a1;
+  for (i = 0; i < n; i++) {
+    a0 = -Math.PI / 2 + i * seg;
+    a1 = a0 + seg;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath();
+    ctx.fillStyle = wheelColors[i % wheelColors.length]; ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a0 + seg / 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(wheelSegs[i].label, r - 12, 0);
+    ctx.restore();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fillStyle = '#020617'; ctx.fill();
+}
+function spinStatusLabel(st) {
+  if (st === 'claimed') { return 'ক্লেইম করা হয়েছে'; }
+  if (st === 'pending') { return 'অপেক্ষমাণ'; }
+  if (st === 'expired') { return 'মেয়াদোত্তীর্ণ'; }
+  return '';
+}
+function renderSpinHistory(list) {
+  var host = document.getElementById('spin-history');
+  if (!host) { return; }
+  if (!list || !list.length) { host.innerHTML = '<div class="empty">এখনো কোনো স্পিন হয়নি — প্রতিদিন একবার ফ্রি স্পিন করুন!</div>'; return; }
+  var html = '';
+  var i;
+  for (i = 0; i < list.length; i++) {
+    var e = list[i];
+    var title = e.label || '';
+    var metaKind = 'ওয়ালেট ক্রেডিট';
+    if (e.kind === 'offer') {
+      title = 'অফার মূল্য ৳' + (e.price || 0) + ' — ' + (e.product_name || e.product_id) + ' (' + (e.pack || '') + ')';
+      metaKind = 'অফার মূল্য';
+    } else if (e.kind === 'coins') {
+      title = (e.prize > 0) ? '+' + e.prize + ' কয়েন' : 'জিতেননি';
+    }
+    var badge = '';
+    if (e.kind === 'offer') {
+      var cls = (e.status === 'pending') ? 'pending' : ((e.status === 'claimed') ? 'approved' : 'rejected');
+      badge = ' <span class="badge ' + cls + '">' + spinStatusLabel(e.status) + '</span>';
+    }
+    var useBtn = '';
+    if (e.kind === 'offer' && e.status === 'pending') {
+      useBtn = '<a class="btn small gold" href="product.html?id=' + encodeURIComponent(e.product_id) + '">ব্যবহার করুন</a>';
+    }
+    html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(title) + badge + '</div>'
+      + '<div class="meta">' + fmtDate(e.date) + ' &nbsp;•&nbsp; ' + metaKind + '</div></div>'
+      + '<div>' + useBtn + '</div></div></div>';
+  }
+  host.innerHTML = html;
+}
+function renderWheelOffer(offers) {
+  var host = document.getElementById('wheel-offer');
+  if (!host) { return; }
+  if (!offers || !offers.length) { host.innerHTML = ''; return; }
+  var o = offers[0];
+  host.innerHTML = '<div class="offer-box"><span class="offer-badge">আপনি জিতেছেন!</span>'
+    + '<b>স্পিন অফার প্রয়োগ হয়েছে</b>'
+    + '<p>আপনার বিশেষ অফার মূল্য ' + fmtTk(o.price) + ' এই প্যাকেজে প্রয়োগ করা হয়েছে।</p>'
+    + '<p>' + esc(o.product_name || o.product_id) + ' — ' + esc(o.pack) + '</p>'
+    + '<a class="btn small gold" href="product.html?id=' + encodeURIComponent(o.product_id) + '">এখনই ব্যবহার করুন</a></div>';
+}
+function loadWheel() {
+  apiUser('GET', '/api/spin/status').then(function (d) {
+    var msgEl2 = document.getElementById('wheel-msg');
+    if (!d || d.success === false) { if (msgEl2) { showMsg(msgEl2, 'স্পিন লোড করা যায়নি', 'err'); } return; }
+    wheelSegs = d.segments || [];
+    drawWheel();
+    var btn = document.getElementById('wheel-spin-btn');
+    if (btn) { btn.disabled = !d.can_spin; btn.textContent = d.can_spin ? 'স্পিন করুন' : 'আগামীকাল'; }
+    renderSpinHistory(d.history || []);
+    renderWheelOffer(d.pending_offers || []);
+  });
+}
 document.getElementById('spin-btn').onclick = function () {
-  hideMsg(coinMsgEl);
+  var w = document.getElementById('spin-wheel');
+  if (w && w.scrollIntoView) { w.scrollIntoView(); }
+  loadWheel();
+};
+document.getElementById('wheel-spin-btn').onclick = function () {
+  if (wheelSpinning) { return; }
+  var msgEl2 = document.getElementById('wheel-msg');
+  var btn = document.getElementById('wheel-spin-btn');
+  hideMsg(msgEl2);
+  wheelSpinning = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'ঘুরছে...'; }
   apiUser('POST', '/api/spin', {}).then(function (d) {
-    if (!d || d.success === false) { showMsg(coinMsgEl, (d && d.msg) ? d.msg : 'স্পিন করা যায়নি', 'err'); return; }
-    showMsg(coinMsgEl, (d.msg || 'স্পিন হয়েছে!'), 'ok');
-    loadProfile();
+    if (!d || d.success === false) {
+      wheelSpinning = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'স্পিন করুন'; }
+      showMsg(msgEl2, (d && d.msg) ? d.msg : 'স্পিন করা যায়নি', 'err');
+      return;
+    }
+    var n = d.segment_count || wheelSegs.length;
+    var idx = (typeof d.segment === 'number') ? d.segment : 0;
+    var add;
+    if (n === wheelSegs.length && n > 0) {
+      var segAngle = 360 / n;
+      var targetMod = ((-(idx * segAngle + segAngle / 2)) % 360 + 360) % 360;
+      var curMod = ((wheelRot % 360) + 360) % 360;
+      add = 360 * 5 + ((targetMod - curMod) % 360 + 360) % 360;
+    } else {
+      add = 360 * 5 + Math.floor(Math.random() * 360);
+    }
+    wheelRot = wheelRot + add;
+    var cv = document.getElementById('wheel-canvas');
+    if (cv) {
+      cv.style.transition = 'transform 4.2s cubic-bezier(0.12, 0.8, 0.08, 1)';
+      cv.style.transform = 'rotate(' + wheelRot + 'deg)';
+    }
+    setTimeout(function () {
+      wheelSpinning = false;
+      showMsg(msgEl2, (d.msg || 'স্পিন হয়েছে!'), 'ok');
+      loadWheel();
+      loadProfile();
+    }, 4300);
   });
 };
 document.getElementById('redeem-btn').onclick = function () {

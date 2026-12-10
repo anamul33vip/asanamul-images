@@ -416,6 +416,15 @@ var DEFAULT_SETTINGS = {
   referral_bonus_coins: 500,
   coin_redeem_rate: 100, /* coins per ৳1 when redeeming coins */
   spin_prizes: [0, 10, 50, 100, 500],
+  spin_wheel_enabled: '1',
+  /* Spin offer prizes (old site: a spin can win a special offer price
+   * for one package — "আপনি জিতেছেন!" / "স্পিন অফার প্রয়োগ হয়েছে").
+   * Each offer: {product_id, pack (exact pack label), price (৳)}.
+   * A won offer stays pending 7 days, then expires. Admin-editable. */
+  spin_offers: [
+    { product_id: '30', pack: '25 Diamond💎', price: 11 },
+    { product_id: '41', pack: 'Weekly 🎫', price: 99 }
+  ],
   level1_name: 'Bronze', level1_amount: 2000, level1_bonus: 0.1,
   level2_name: 'Silver', level2_amount: 5000, level2_bonus: 0.2,
   level3_name: 'Gold', level3_amount: 10000, level3_bonus: 0.3,
@@ -988,16 +997,38 @@ function apiOrder(req, res, body) {
           return { price: discounted, coupon: found.code };
         });
       };
-      return applyCoupon().then(function (cp) {
+      /* spin offer (old site: "স্পিন অফার প্রয়োগ হয়েছে") — a pending
+       * spin win for this exact product+pack pays the offer price.
+       * When an offer applies, a coupon is ignored (offer is the deal). */
+      var offerEntry = pendingSpinOffer(u, productId, packLabel);
+      var offerPrice = offerEntry ? int(offerEntry.price, 0) : 0;
+      var finalPrice = function () {
+        if (offerPrice > 0) { return Promise.resolve({ price: offerPrice, coupon: null, offer: true }); }
+        return applyCoupon().then(function (cp) { return { price: cp.price, coupon: cp.coupon, offer: false }; });
+      };
+      return finalPrice().then(function (cp) {
         price = cp.price;
         if (int(u.wallet, 0) < price) { errJson(res, 400, 'ওয়ালেটে টাকা কম — প্রথমে অ্যাড মানি করুন', { need: price - int(u.wallet, 0) }); return null; }
         return applyWallet(u.id, -price, 'order', productId + ':' + packLabel).then(function () {
           var order = { id: uid('ord'), userId: u.id, productId: p.id,
             productName: p.name, packLabel: packLabel, price: price,
-            coupon: cp.coupon, fields: fields, status: 'pending', created_at: iso() };
+            coupon: cp.coupon, spin_offer: !!cp.offer, offer_price: cp.offer ? price : 0,
+            fields: fields, status: 'pending', created_at: iso() };
           return dbPut('/orders/' + order.id, order).then(function () {
             audit('order_create', u.id, p.name + ' / ' + packLabel + ' ৳' + price);
-            ok(res, { order: order, message: 'অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' });
+            if (!cp.offer) { ok(res, { order: order, message: 'অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' }); return; }
+            /* Mark the spin offer claimed. Fresh user read — applyWallet
+             * re-saved the user, so never save the stale copy. */
+            return dbGet('/users/' + safeKey(u.id)).then(function (fu) {
+              if (fu && Array.isArray(fu.spin_history)) {
+                fu.spin_history.forEach(function (e) { if (e.id === offerEntry.id) { e.status = 'claimed'; } });
+                return saveUser(fu);
+              }
+              return null;
+            }).then(function () {
+              audit('spin_offer_claimed', u.id, productId + ' / ' + packLabel + ' ৳' + price);
+              ok(res, { order: order, message: 'অর্ডার হয়েছে — স্পিন অফার প্রয়োগ হয়েছে, অ্যাডমিন ডেলিভারি করবেন' });
+            });
           });
         });
       }).catch(function (e) {
@@ -1063,13 +1094,123 @@ function apiDailyClaim(req, res) {
     else { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); }
   });
 }
+/* ---------- spin wheel (old site: real wheel + history + offer prizes) -- */
+var SPIN_OFFER_DAYS = 7;
+var SPIN_HISTORY_MAX = 30;
+function validSpinOffers(s) {
+  var list = Array.isArray(s.spin_offers) ? s.spin_offers : [];
+  var out = [];
+  var i;
+  for (i = 0; i < list.length && out.length < 10; i++) {
+    var o = list[i] || {};
+    var pid = String(o.product_id || o.productId || '').replace(/^\s+|\s+$/g, '');
+    var pk = String(o.pack || o.pack_label || '').replace(/^\s+|\s+$/g, '');
+    var pr = int(o.price, 0);
+    if (pid && pk && pr > 0) { out.push({ product_id: pid, pack: pk, price: pr }); }
+  }
+  return out;
+}
+/* Wheel segments: coin prizes first (admin spin_prizes), then one
+ * segment per configured offer prize. Order is the wheel order. */
+function spinSegments(s) {
+  var prizes = Array.isArray(s.spin_prizes) ? s.spin_prizes : [0, 10, 50, 100, 500];
+  var segs = [];
+  var i;
+  for (i = 0; i < prizes.length; i++) {
+    var pz = int(prizes[i], 0);
+    segs.push({ kind: 'coins', prize: pz, label: pz > 0 ? pz + ' কয়েন' : 'জিতেননি' });
+  }
+  var offers = validSpinOffers(s);
+  for (i = 0; i < offers.length; i++) {
+    segs.push({ kind: 'offer', product_id: offers[i].product_id, pack: offers[i].pack,
+      price: offers[i].price, label: 'অফার ৳' + offers[i].price });
+  }
+  return segs;
+}
+function spinHistoryCap(h) {
+  if (!Array.isArray(h)) { return []; }
+  return h.slice(0, SPIN_HISTORY_MAX);
+}
+/* Lazy-expiry: pending offers older than 7 days become 'মেয়াদোত্তীর্ণ'.
+ * Returns true when something changed (caller saves the user). */
+function refreshSpinHistory(u) {
+  var h = Array.isArray(u.spin_history) ? u.spin_history : [];
+  var now = Date.now();
+  var changed = false;
+  var i;
+  for (i = 0; i < h.length; i++) {
+    var e = h[i];
+    if (e && e.kind === 'offer' && e.status === 'pending' && e.expires_at) {
+      if (new Date(e.expires_at).getTime() < now) { e.status = 'expired'; changed = true; }
+    }
+  }
+  return changed;
+}
+/* First still-valid pending offer for one product+pack, if any. */
+function pendingSpinOffer(u, productId, packLabel) {
+  refreshSpinHistory(u);
+  var h = Array.isArray(u.spin_history) ? u.spin_history : [];
+  var i;
+  for (i = 0; i < h.length; i++) {
+    var e = h[i];
+    if (e && e.kind === 'offer' && e.status === 'pending'
+      && String(e.product_id) === String(productId) && String(e.pack) === String(packLabel)) {
+      if (e.expires_at && new Date(e.expires_at).getTime() < Date.now()) { continue; }
+      return e;
+    }
+  }
+  return null;
+}
+function spinOfferPublic(e) {
+  return { id: e.id, product_id: e.product_id, product_name: e.product_name || '',
+    pack: e.pack, price: int(e.price, 0), created_at: e.created_at || '', expires_at: e.expires_at || '' };
+}
+/* Admin spin offers: accepts an array, a JSON string, or lines of
+ * product_id|pack|price. Invalid entries are dropped, max 10. */
+function parseSpinOffers(v) {
+  var arr = [];
+  if (Array.isArray(v)) { arr = v; }
+  else if (typeof v === 'string') {
+    var s = v.replace(/^\s+|\s+$/g, '');
+    if (!s) { return []; }
+    try { arr = JSON.parse(s); } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) {
+      arr = [];
+      s.split('\n').forEach(function (line) {
+        var parts = line.split('|');
+        if (parts.length >= 3) { arr.push({ product_id: parts[0], pack: parts[1], price: parts[2] }); }
+      });
+    }
+  }
+  var out = [];
+  var i;
+  for (i = 0; i < arr.length && out.length < 10; i++) {
+    var o = arr[i] || {};
+    var pid = String(o.product_id || o.productId || '').replace(/^\s+|\s+$/g, '');
+    var pk = String(o.pack || o.pack_label || '').replace(/^\s+|\s+$/g, '');
+    var pr = int(o.price, 0);
+    if (pid && pk && pr > 0) { out.push({ product_id: pid, pack: pk, price: pr }); }
+  }
+  return out;
+}
 function apiSpinStatus(req, res) {
   return authUser(req).then(function (u) {
     if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
     return getSettings().then(function (s) {
-      var prizes = Array.isArray(s.spin_prizes) ? s.spin_prizes : [0, 10, 50, 100, 500];
-      ok(res, { can_spin: u.last_spin !== todayStr(), last_spin: u.last_spin || '',
-        prizes: prizes, coins: int(u.coins, 0) });
+      var changed = refreshSpinHistory(u);
+      var done = changed ? saveUser(u) : Promise.resolve();
+      return done.then(function () {
+        var h = spinHistoryCap(u.spin_history);
+        var pending = [];
+        var i;
+        for (i = 0; i < h.length; i++) {
+          if (h[i].kind === 'offer' && h[i].status === 'pending') { pending.push(spinOfferPublic(h[i])); }
+        }
+        ok(res, { can_spin: u.last_spin !== todayStr(), last_spin: u.last_spin || '',
+          prizes: Array.isArray(s.spin_prizes) ? s.spin_prizes : [0, 10, 50, 100, 500],
+          segments: spinSegments(s), wheel_enabled: String(s.spin_wheel_enabled) !== '0',
+          coins: int(u.coins, 0), history: h, pending_offers: pending });
+      });
     });
   });
 }
@@ -1078,18 +1219,50 @@ function apiSpin(req, res) {
     if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
     if (u.last_spin === todayStr()) { errJson(res, 400, 'আজকের ফ্রি স্পিন ইতিমধ্যে ব্যবহার হয়েছে — আগামীকাল আবার আসুন'); return; }
     return getSettings().then(function (s) {
-      var prizes = Array.isArray(s.spin_prizes) ? s.spin_prizes : [0, 10, 50, 100, 500];
-      var prize = int(prizes[Math.floor(Math.random() * prizes.length)], 0);
+      if (String(s.spin_wheel_enabled) === '0') { errJson(res, 400, 'স্পিন এখন বন্ধ আছে'); return; }
+      var segs = spinSegments(s);
+      if (!segs.length) { errJson(res, 400, 'স্পিন পুরস্কার সেট করা নেই'); return; }
+      var idx = Math.floor(Math.random() * segs.length);
+      var seg = segs[idx];
+      refreshSpinHistory(u);
       u.last_spin = todayStr();
+      var entry = { id: uid('spin'), date: iso(), kind: seg.kind, prize: 0,
+        label: seg.label, status: 'claimed', product_id: '', pack: '', price: 0,
+        product_name: '', expires_at: '' };
+      var h = spinHistoryCap(u.spin_history);
+      h.unshift(entry);
+      u.spin_history = h;
+      if (seg.kind === 'offer') {
+        return dbGet('/products/' + safeKey(seg.product_id)).then(function (p) {
+          entry.product_id = seg.product_id;
+          entry.pack = seg.pack;
+          entry.price = seg.price;
+          entry.product_name = p ? p.name : '';
+          entry.status = 'pending';
+          entry.expires_at = new Date(Date.now() + SPIN_OFFER_DAYS * 24 * 3600 * 1000).toISOString();
+          return saveUser(u).then(function () {
+            audit('spin', u.id, 'offer ' + entry.product_name + ' / ' + seg.pack + ' ৳' + seg.price);
+            ok(res, { prize: 0, kind: 'offer', segment: idx, segment_count: segs.length,
+              coins: int(u.coins, 0), offer: spinOfferPublic(entry),
+              message: 'অভিনন্দন! আপনি জিতেছেন! ' + (entry.product_name ? entry.product_name + ' — ' : '') + seg.pack + ' প্যাকেজে বিশেষ অফার মূল্য ৳' + seg.price + ' পেয়েছেন। ৭ দিনের মধ্যে ব্যবহার করুন।' });
+          });
+        });
+      }
+      var prize = int(seg.prize, 0);
+      entry.prize = prize;
       return saveUser(u).then(function () {
         if (prize <= 0) {
           audit('spin', u.id, '0 coins');
-          ok(res, { prize: 0, coins: int(u.coins, 0), message: 'এবার কয়েন পাননি — আগামীকাল আবার চেষ্টা করুন!' });
+          ok(res, { prize: 0, kind: 'coins', segment: idx, segment_count: segs.length,
+            coins: int(u.coins, 0), offer: null,
+            message: 'এবার কয়েন পাননি — আগামীকাল আবার চেষ্টা করুন!' });
           return;
         }
         return addCoins(u.id, prize, 'spin', todayStr()).then(function (r) {
           audit('spin', u.id, '+' + prize + ' coins');
-          ok(res, { prize: prize, coins: r.user.coins, message: 'অভিনন্দন! +' + prize + ' কয়েন পেয়েছেন!' });
+          ok(res, { prize: prize, kind: 'coins', segment: idx, segment_count: segs.length,
+            coins: r.user.coins, offer: null,
+            message: 'অভিনন্দন! +' + prize + ' কয়েন পেয়েছেন!' });
         });
       });
     });
@@ -1186,6 +1359,7 @@ function apiShopOrder(req, res, body) {
     if (!items.length) { errJson(res, 400, 'কার্ট খালি'); return Promise.resolve(); }
     if (!name || !phone || !address) { errJson(res, 400, 'নাম, ফোন ও ঠিকানা দিন'); return Promise.resolve(); }
     if (['wallet', 'cod'].indexOf(payMethod) === -1) { errJson(res, 400, 'পেমেন্ট পদ্ধতি বেছে নিন (ওয়ালেট / ক্যাশ অন ডেলিভারি)'); return Promise.resolve(); }
+    var claimedOfferIds = [];
     return Promise.all(items.map(function (it) {
       return dbGet('/products/' + safeKey(String(it.product_id || '')));
     })).then(function (prods) {
@@ -1202,9 +1376,18 @@ function apiShopOrder(req, res, body) {
         if (pack.in_stock === false) { errJson(res, 400, 'একটি প্যাক স্টক আউট'); return null; }
         var qty = int(it.qty, 1);
         if (qty < 1) { qty = 1; }
-        total += int(pack.price, 0) * qty;
+        /* spin offer: one unit of a matching item pays the offer price */
+        var offerEntry = pendingSpinOffer(u, p.id, pack.label);
+        var offerUsed = null;
+        if (offerEntry && claimedOfferIds.indexOf(offerEntry.id) === -1) {
+          offerUsed = offerEntry.id;
+          claimedOfferIds.push(offerEntry.id);
+        }
+        var unitPrice = offerUsed ? int(offerEntry.price, 0) : int(pack.price, 0);
+        total += unitPrice + int(pack.price, 0) * (qty - 1);
         normItems.push({ product_id: p.id, product_name: p.name, pack_label: pack.label,
-          price: int(pack.price, 0), qty: qty });
+          price: int(pack.price, 0), offer_price: offerUsed ? unitPrice : 0,
+          spin_offer: !!offerUsed, qty: qty });
       }
       /* Live settings: delivery_charge 0, cod_delivery_advance 0. */
       var charge = function () { return Promise.resolve(null); };
@@ -1215,10 +1398,20 @@ function apiShopOrder(req, res, body) {
       return charge().then(function () {
         var so = { id: uid('shop'), userId: u.id, items: normItems, name: name,
           phone: phone, address: address, total: total, delivery_charge: 0,
-          pay_method: payMethod, status: 'pending', created_at: iso() };
+          pay_method: payMethod, status: 'pending', spin_offer: claimedOfferIds.length > 0, created_at: iso() };
         return dbPut('/shop_orders/' + so.id, so).then(function () {
           audit('shop_order_create', u.id, 'shop ৳' + total + ' (' + payMethod + ')');
-          ok(res, { shop_order: so, message: 'শপ অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' });
+          if (!claimedOfferIds.length) { ok(res, { shop_order: so, message: 'শপ অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' }); return; }
+          return dbGet('/users/' + safeKey(u.id)).then(function (fu) {
+            if (fu && Array.isArray(fu.spin_history)) {
+              fu.spin_history.forEach(function (e) { if (claimedOfferIds.indexOf(e.id) !== -1) { e.status = 'claimed'; } });
+              return saveUser(fu);
+            }
+            return null;
+          }).then(function () {
+            audit('spin_offer_claimed', u.id, 'shop ৳' + total);
+            ok(res, { shop_order: so, message: 'শপ অর্ডার হয়েছে — স্পিন অফার প্রয়োগ হয়েছে, অ্যাডমিন ডেলিভারি করবেন' });
+          });
         });
       });
     });
@@ -1724,6 +1917,8 @@ function adminSettings(req, res, body, method) {
       patch.spin_prizes = arr.map(function (v) { return int(v, 0); }).filter(function (v) { return v >= 0; });
       if (!patch.spin_prizes.length) { patch.spin_prizes = [0, 10, 50, 100, 500]; }
     }
+    if (body.spin_wheel_enabled !== undefined) { patch.spin_wheel_enabled = String(body.spin_wheel_enabled) === '0' ? '0' : '1'; }
+    if (body.spin_offers !== undefined) { patch.spin_offers = parseSpinOffers(body.spin_offers); }
     var li;
     for (li = 1; li <= 5; li++) {
       if (body['level' + li + '_name'] !== undefined) { patch['level' + li + '_name'] = String(body['level' + li + '_name']).slice(0, 40); }

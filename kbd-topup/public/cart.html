@@ -48,6 +48,7 @@ initPage('cart');
 loadTicker();
 var msgEl = document.getElementById('msg');
 var couponPct = 0;
+var cartOffers = [];
 
 function getCart() {
   try { return JSON.parse(localStorage.getItem('topup_cart') || '[]'); } catch (e) { return []; }
@@ -55,10 +56,25 @@ function getCart() {
 function saveCart(c) {
   try { localStorage.setItem('topup_cart', JSON.stringify(c)); } catch (e) {}
 }
+function cartOfferFor(it) {
+  var i;
+  for (i = 0; i < cartOffers.length; i++) {
+    var o = cartOffers[i];
+    if (String(o.product_id) === String(it.product_id) && String(o.pack) === String(it.pack_label)) { return o; }
+  }
+  return null;
+}
+function cartItemTotal(it) {
+  var price = parseInt(it.price, 10) || 0;
+  var qty = parseInt(it.qty, 10) || 1;
+  var o = cartOfferFor(it);
+  if (o) { return (parseInt(o.price, 10) || 0) + price * (qty - 1); }
+  return price * qty;
+}
 function cartTotal(cart) {
   var t = 0;
   var i;
-  for (i = 0; i < cart.length; i++) { t += (parseInt(cart[i].price, 10) || 0) * (parseInt(cart[i].qty, 10) || 1); }
+  for (i = 0; i < cart.length; i++) { t += cartItemTotal(cart[i]); }
   if (couponPct > 0) { t = Math.max(1, Math.round(t * (100 - couponPct) / 100)); }
   return t;
 }
@@ -77,8 +93,11 @@ function renderCart() {
     var it = cart[i];
     var qty = parseInt(it.qty, 10) || 1;
     var price = parseInt(it.price, 10) || 0;
+    var off = cartOfferFor(it);
+    var meta = fmtTk(price) + ' × ' + qty + ' = <b>' + fmtTk(price * qty) + '</b>';
+    if (off) { meta = '<s style="color:#94a3b8">' + fmtTk(price) + '</s> <b style="color:#b91c1c">' + fmtTk(off.price) + '</b> × ১ (স্পিন অফার প্রয়োগ হয়েছে)' + (qty > 1 ? ' + ' + fmtTk(price) + ' × ' + (qty - 1) : '') + ' = <b>' + fmtTk(cartItemTotal(it)) + '</b>'; }
     html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(it.product_name) + ' — ' + esc(it.pack_label) + '</div>'
-      + '<div class="meta">' + fmtTk(price) + ' × ' + qty + ' = <b>' + fmtTk(price * qty) + '</b></div></div>'
+      + '<div class="meta">' + meta + '</div></div>'
       + '<div style="text-align:right"><button class="btn small ghost" onclick="changeQty(' + i + ', -1)">−</button> '
       + '<b>' + qty + '</b> <button class="btn small ghost" onclick="changeQty(' + i + ', 1)">+</button> '
       + '<button class="btn small danger" onclick="removeItem(' + i + ')">সরান</button></div></div></div>';
@@ -102,6 +121,10 @@ function removeItem(i) {
 }
 renderCart();
 if (getToken()) {
+  apiUser('GET', '/api/spin/status').then(function (d) {
+    cartOffers = (d && d.pending_offers) || [];
+    renderCart();
+  });
   apiUser('GET', '/api/addresses').then(function (d) {
     var list = (d && d.addresses) || [];
     var def = null;
