@@ -332,12 +332,28 @@ function verifyDeposit(dep) {
  * DEPENDENCY WARNING: the lookup answers from the OLD site while it
  * stays live. If the old site ever goes down, the lookup needs a
  * replacement UID service. NEVER returns a made-up name. */
+/* Outbound fetch with a hard timeout (8 s). The UID / Level-Up proxies
+ * call the OLD site, which can stall a request forever; without a timeout
+ * the API handler never answers and the page spinner hangs. On timeout the
+ * fetch is aborted and the promise rejects, so callers always answer
+ * within ~8 s with a clean lookup_failed. */
+var LOOKUP_TIMEOUT_MS = 8000;
+function fetchTimeout(url, opts, ms) {
+  var controller = null;
+  try { if (typeof AbortController !== 'undefined') { controller = new AbortController(); } } catch (e) {}
+  var timer = setTimeout(function () { if (controller) { try { controller.abort(); } catch (e2) {} } }, ms || LOOKUP_TIMEOUT_MS);
+  var o = {};
+  if (opts) { Object.keys(opts).forEach(function (k) { o[k] = opts[k]; }); }
+  if (controller) { o.signal = controller.signal; }
+  return fetch(url, o).then(function (r) { clearTimeout(timer); return r; },
+    function (e) { clearTimeout(timer); throw e; });
+}
 var UID_CHECK_URL = process.env.TOPUP_UID_CHECK_URL || 'https://kbdtopup.com/api/checkuid?uid={uid}';
 function lookupPlayerName(uid) {
   var url = UID_CHECK_URL.indexOf('{uid}') !== -1
     ? UID_CHECK_URL.split('{uid}').join(encodeURIComponent(uid))
     : UID_CHECK_URL + (UID_CHECK_URL.indexOf('?') !== -1 ? '&' : '?') + 'uid=' + encodeURIComponent(uid);
-  return fetch(url, { method: 'GET' }).then(function (r) { return r.json(); })
+  return fetchTimeout(url, { method: 'GET' }).then(function (r) { return r.json(); })
     .then(function (j) {
       var name = j && (j.message || j.name);
       if (name && String(name).trim() && String(name).trim() !== 'UID INVALID') {
@@ -353,7 +369,7 @@ function lookupPlayerName(uid) {
  * order is still owed. */
 var LEVELUP_URL = process.env.TOPUP_LEVELUP_URL || 'https://kbdtopup.com/api/checkbdlevelup';
 function lookupLevelUp(productId, playerId) {
-  return fetch(LEVELUP_URL, { method: 'POST',
+  return fetchTimeout(LEVELUP_URL, { method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ productId: productId, playerid: playerId }) })
     .then(function (r) { return r.json(); })

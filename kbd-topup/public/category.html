@@ -57,11 +57,10 @@ if (!cid) {
     }
     var html = '';
     for (i = 0; i < items.length; i++) {
-      var min = minPackPrice(items[i]);
       var hot = (String(items[i].id) === '72') ? '<div class="hot-badge">Hot</div>' : '';
       html += '<div class="product-card" onclick="window.location.href=\'product.html?id=' + encodeURIComponent(items[i].id) + '\'">' + hot
         + thumbHtml(items[i]) + '<h3>' + esc(items[i].name) + '</h3>'
-        + (min > 0 ? '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>' : '') + '</div>';
+        + cardPriceHtml(items[i]) + '</div>';
     }
     host.innerHTML = html;
   });

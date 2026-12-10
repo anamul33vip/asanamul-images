@@ -46,10 +46,9 @@ function doSearch(q) {
     var i;
     for (i = 0; i < list.length; i++) {
       var p = list[i];
-      var min = minPackPrice(p);
       html += '<div class="product-card" onclick="window.location.href=\'product.html?id=' + encodeURIComponent(p.id) + '\'">'
         + thumbHtml(p) + '<h3>' + esc(p.name) + '</h3>'
-        + (min > 0 ? '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>' : '') + '</div>';
+        + cardPriceHtml(p) + '</div>';
     }
     host.innerHTML = html;
   });

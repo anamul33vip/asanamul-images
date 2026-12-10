@@ -54,6 +54,15 @@ function fmtPriceTk(n) {
   if (isNaN(v)) { v = 0; }
   return v + ' TK';
 }
+function fmtCoins(n) {
+  var v = parseInt(n, 10);
+  if (isNaN(v)) { v = 0; }
+  var s = String(v);
+  var out = '';
+  while (s.length > 3) { out = ',' + s.slice(-3) + out; s = s.slice(0, -3); }
+  out = s + out;
+  return out + ' কয়েন';
+}
 function fmtDate(iso) {
   if (!iso) { return ''; }
   var d = new Date(iso);
@@ -108,6 +117,27 @@ function minPackPrice(p) {
     if (pr > 0 && (min === 0 || pr < min)) { min = pr; }
   }
   return min;
+}
+/* Cheapest coin price across packs (coins-only products, e.g. FREE
+ * DIAMOND TOPUP, have no Tk price — their card shows this instead). */
+function minPackCoins(p) {
+  var packs = p.packs || [];
+  var min = 0;
+  var i;
+  for (i = 0; i < packs.length; i++) {
+    var c = packCoins(packs[i]);
+    if (c > 0 && (min === 0 || c < min)) { min = c; }
+  }
+  return min;
+}
+/* Card price line: Tk "থেকে X TK", else coin "থেকে X কয়েন", else the
+ * coins-only label (never a blank price). */
+function cardPriceHtml(p) {
+  var min = minPackPrice(p);
+  if (min > 0) { return '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>'; }
+  var mc = minPackCoins(p);
+  if (mc > 0) { return '<div class="from"><small>থেকে</small> ' + fmtCoins(mc) + '</div>'; }
+  return '<div class="from">কয়েন দিয়ে কিনুন</div>';
 }
 function queryParam(name) {
   var q = window.location.search || '';
@@ -428,7 +458,7 @@ function loadTicker() {
     host.innerHTML = '<div class="container"><div class="notice-in">'
       + '<span class="notice-label"><span class="dot">●</span> নোটিশ</span>'
       + '<div class="notice-mask"><div class="notice-marquee">' + half + half + '</div></div>'
-      + '<a class="notice-more" href="page.html?p=about">আরও দেখুন</a>'
+      + '<a class="notice-more" href="notice.html">আরও দেখুন</a>'
       + '<button class="notice-close" type="button" onclick="document.getElementById(\'ticker\').style.display=\'none\';" aria-label="বন্ধ করুন">✕</button>'
       + '</div></div>';
   });

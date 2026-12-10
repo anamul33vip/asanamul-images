@@ -151,6 +151,23 @@ async function main() {
   var rb = await req('GET', '/robots.txt');
   check('robots.txt 200 + sitemap line', rb.status === 200 && rb.text.indexOf('Sitemap: https://kbdtopup.com/sitemap.xml') !== -1, 'got ' + rb.status);
 
+  /* auth autofill + card/notice fixes (static markup checks) */
+  var lgHtml = await req('GET', '/login.html');
+  check('login.html has form + autocomplete username/current-password', lgHtml.status === 200 && lgHtml.text.indexOf('<form') !== -1 && lgHtml.text.indexOf('autocomplete="username"') !== -1 && lgHtml.text.indexOf('autocomplete="current-password"') !== -1, 'got ' + lgHtml.status);
+  check('login identifier keeps type=text (email or phone)', lgHtml.status === 200 && lgHtml.text.indexOf('type="email"') === -1, 'got ' + lgHtml.status);
+  var rgHtml = await req('GET', '/register.html');
+  check('register.html has form + autocomplete username/new-password/name', rgHtml.status === 200 && rgHtml.text.indexOf('<form') !== -1 && rgHtml.text.indexOf('autocomplete="username"') !== -1 && rgHtml.text.indexOf('autocomplete="new-password"') !== -1 && rgHtml.text.indexOf('autocomplete="name"') !== -1, 'got ' + rgHtml.status);
+  check('register identifier keeps type=text (email or phone)', rgHtml.status === 200 && rgHtml.text.indexOf('type="email"') === -1, 'got ' + rgHtml.status);
+  var appJs = await req('GET', '/app.js');
+  check('ticker more-link points to notice.html', appJs.status === 200 && appJs.text.indexOf('notice-more" href="notice.html"') !== -1, 'got ' + appJs.status);
+  check('app.js has coin card helpers', appJs.status === 200 && appJs.text.indexOf('minPackCoins') !== -1 && appJs.text.indexOf('cardPriceHtml') !== -1 && appJs.text.indexOf('fmtCoins') !== -1, 'got ' + appJs.status);
+  var ixHtml = await req('GET', '/index.html');
+  check('index card uses cardPriceHtml', ixHtml.status === 200 && ixHtml.text.indexOf('cardPriceHtml(p)') !== -1, 'got ' + ixHtml.status);
+  var catHtml = await req('GET', '/category.html');
+  check('category card uses cardPriceHtml', catHtml.status === 200 && catHtml.text.indexOf('cardPriceHtml(items[i])') !== -1, 'got ' + catHtml.status);
+  var srHtml = await req('GET', '/search.html');
+  check('search card uses cardPriceHtml', srHtml.status === 200 && srHtml.text.indexOf('cardPriceHtml(p)') !== -1, 'got ' + srHtml.status);
+
   /* --- journey: register -> login -> browse -> product -> uid -> add money -> order -> admin --- */
   var al = await req('POST', '/api/admin/login', { user: ADMIN_USER, pass: ADMIN_PASS });
   check('admin login', al.status === 200 && al.body.token);
@@ -167,6 +184,8 @@ async function main() {
   check('browse products (29 seeded)', cats.status === 200 && cats.body.products.length >= 29, JSON.stringify((cats.body.products || []).length));
   var p30 = await req('GET', '/api/product?id=30');
   check('product 30 loads', p30.status === 200 && p30.body.product.packs.length === 24, JSON.stringify(p30.body));
+  var p46 = await req('GET', '/api/product?id=46');
+  check('product 46 FREE DIAMOND is coins-only (min 5000 coins)', p46.status === 200 && p46.body.product && (p46.body.product.packs || []).length >= 1 && (p46.body.product.packs || []).every(function (pk) { return pk.price_coins > 0 && !pk.price; }) && Math.min.apply(null, (p46.body.product.packs || []).map(function (pk) { return pk.price_coins; })) === 5000, JSON.stringify(p46.body));
   var uc = await req('POST', '/api/uid-check', { uid: '123456' });
   check('uid check stub -> real name', uc.status === 200 && uc.body.name === 'E2E Player', JSON.stringify(uc.body));
   var ucBad = await req('POST', '/api/uid-check', { uid: '000000' });

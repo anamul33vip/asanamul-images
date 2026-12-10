@@ -41,6 +41,30 @@ function req(method, p, body, token) {
     r.end();
   });
 }
+function reqTimeout(method, p, body, ms) {
+  /* like req() but resolves {status:0, timedOut:true} if no answer in ms */
+  return new Promise(function (resolve) {
+    var data = body ? JSON.stringify(body) : null;
+    var o = { method: method, headers: { 'Content-Type': 'application/json' } };
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; try { r.destroy(); } catch (e) {} resolve({ status: 0, timedOut: true, body: null, text: 'client-timeout' }); } }, ms);
+    var r = http.request(BASE + p, o, function (res) {
+      var chunks = [];
+      res.on('data', function (c) { chunks.push(c); });
+      res.on('end', function () {
+        if (done) { return; }
+        done = true; clearTimeout(timer);
+        var txt = Buffer.concat(chunks).toString('utf8');
+        var j = null;
+        try { j = JSON.parse(txt); } catch (e) {}
+        resolve({ status: res.statusCode, body: j, text: txt, headers: res.headers });
+      });
+    });
+    r.on('error', function (e) { if (!done) { done = true; clearTimeout(timer); resolve({ status: 0, body: null, text: String(e) }); } });
+    if (data) { r.write(data); }
+    r.end();
+  });
+}
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 var serverProc = null;
@@ -70,9 +94,11 @@ function startStub() {
         } else if (u.pathname === '/uid') {
           /* live checkuid shape: GET ?uid=... -> {message} is the name */
           var uid = u.searchParams.get('uid') || body.uid;
+          if (String(uid) === 'HANGME') { return; /* never respond: stalled upstream */ }
           if (String(uid) === '123456') { out = { message: 'Test Player' }; }
           else { out = { message: 'UID INVALID' }; }
         } else if (u.pathname === '/levelup') {
+          if (String(body.productId) === 'HANGME') { return; /* never respond: stalled upstream */ }
           if (String(body.productId) === '42' && String(body.playerid) === '123456') { out = { ok: true, message: 'eligible' }; }
           else { out = { ok: false, message: 'not found' }; }
         } else { out = { ok: false }; }
@@ -244,6 +270,11 @@ async function main() {
   check('uid-check known UID -> real name', uc1.status === 200 && uc1.body.name === 'Test Player', JSON.stringify(uc1.body));
   var uc2 = await req('POST', '/api/uid-check', { uid: '999999' });
   check('uid-check unknown UID -> 404', uc2.status === 404);
+  /* hanging upstream must answer within ~8 s (lookup timeout), never hang */
+  var tHang = Date.now();
+  var ucHang = await reqTimeout('POST', '/api/uid-check', { uid: 'HANGME' }, 15000);
+  var ucHangMs = Date.now() - tHang;
+  check('uid-check stalled upstream -> 502 within 12s', ucHang.status === 502 && ucHangMs < 12000, 'status ' + ucHang.status + ' in ' + ucHangMs + 'ms');
 
   /* banners: admin create -> public list -> admin delete */
   var bn = await req('POST', '/api/admin/banners', { image: '/images/banner-1.jpg', link: '', sort: 9 }, adminTok);
@@ -317,6 +348,10 @@ async function main() {
   /* level-up check (stub, live: POST /api/checkbdlevelup) */
   var lv = await req('POST', '/api/levelup-check', { product_id: '42', player_id: '123456' });
   check('levelup-check eligible', lv.status === 200 && lv.body.data && lv.body.data.ok === true, JSON.stringify(lv.body));
+  var tLvHang = Date.now();
+  var lvHang = await reqTimeout('POST', '/api/levelup-check', { product_id: 'HANGME', player_id: '123456' }, 15000);
+  var lvHangMs = Date.now() - tLvHang;
+  check('levelup-check stalled upstream -> 502 within 12s', lvHang.status === 502 && lvHangMs < 12000, 'status ' + lvHang.status + ' in ' + lvHangMs + 'ms');
 
   /* coupons: admin create -> validate -> order with 10% off (pack now 30) */
   var cp1 = await req('POST', '/api/admin/coupons', { code: 'TEST10', discount_pct: 10 }, adminTok);

@@ -134,12 +134,11 @@ api('GET', '/api/recent-orders').then(function (d) {
 });
 
 function cardHtml(p) {
-  var min = minPackPrice(p);
   var hot = (String(p.id) === '72') ? '<div class="hot-badge">Hot</div>' : '';
   var html = '<div class="product-card" onclick="goProduct(\'' + esc(String(p.id)) + '\')">' + hot;
   html += thumbHtml(p);
   html += '<h3>' + esc(p.name) + '</h3>';
-  if (min > 0) { html += '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>'; }
+  html += cardPriceHtml(p);
   html += '</div>';
   return html;
 }

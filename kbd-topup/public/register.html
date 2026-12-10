@@ -20,24 +20,26 @@
       <h1 class="font-primary" style="font-size:24px;text-align:center">নতুন অ্যাকাউন্ট</h1>
       <p class="page-sub" style="text-align:center">রেজিস্টার করে টপ-আপ শুরু করুন</p>
       <div class="msg" id="msg"></div>
+      <form id="reg-form" method="post" action="#">
       <div class="field">
         <label for="name">আপনার নাম</label>
-        <input type="text" id="name" placeholder="নাম লিখুন" maxlength="60">
+        <input type="text" id="name" name="name" autocomplete="name" autocapitalize="words" placeholder="নাম লিখুন" maxlength="60">
       </div>
       <div class="field">
         <label for="identifier">ইমেইল অথবা মোবাইল নম্বর</label>
-        <input type="text" id="identifier" placeholder="example@gmail.com অথবা 01XXXXXXXXX">
+        <input type="text" id="identifier" name="username" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="example@gmail.com অথবা 01XXXXXXXXX">
         <div class="hint">ইমেইল (যেমন example@gmail.com) অথবা মোবাইল নম্বর (01XXXXXXXXX) — যেকোনো একটা দিন। এটা দিয়েই লগইন করতে হবে।</div>
       </div>
       <div class="field">
         <label for="password">পাসওয়ার্ড</label>
-        <input type="password" id="password" placeholder="কমপক্ষে ৪ অক্ষর">
+        <input type="password" id="password" name="new-password" autocomplete="new-password" placeholder="কমপক্ষে ৪ অক্ষর">
       </div>
       <div class="field">
         <label for="password2">পাসওয়ার্ড আবার দিন</label>
-        <input type="password" id="password2" placeholder="পাসওয়ার্ড আবার লিখুন">
+        <input type="password" id="password2" name="new-password" autocomplete="new-password" placeholder="পাসওয়ার্ড আবার লিখুন">
       </div>
-      <button class="btn block" id="reg-btn">রেজিস্টার করুন</button>
+      <button class="btn block" id="reg-btn" type="submit">রেজিস্টার করুন</button>
+      </form>
       <p style="text-align:center;margin-top:14px;color:#64748b;font-size:14px">অ্যাকাউন্ট আছে? <a href="login.html">লগইন করুন</a></p>
     </div>
   </div>
@@ -48,7 +50,8 @@
 <script>
 initPage('profile');
 var msgEl = document.getElementById('msg');
-document.getElementById('reg-btn').onclick = function () {
+document.getElementById('reg-form').onsubmit = function (e) {
+  if (e && e.preventDefault) { e.preventDefault(); }
   hideMsg(msgEl);
   var name = document.getElementById('name').value.replace(/^\s+|\s+$/g, '');
   var ident = document.getElementById('identifier').value.replace(/^\s+|\s+$/g, '');
@@ -76,6 +79,7 @@ document.getElementById('reg-btn').onclick = function () {
     postRefIfAny();
     window.location.href = 'account.html';
   });
+  return false;
 };
 </script>
 </body>
