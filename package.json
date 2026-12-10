@@ -1,0 +1,1 @@
+{"description":"KBD TopUp store — fresh rebuild. Node zero-dependency backend + static store. Firebase RTDB (as-anamul) subtree adwatch/cfg/kbdtopup.","engines":{"node":">=18"},"main":"server.js","name":"kbd-topup","scripts":{"start":"node server.js","test":"node tests/test_api.js"},"version":"1.0.0"}

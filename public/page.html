@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <div id="page-box" style="margin-top:24px">
+    <h1 class="page-title font-primary" id="page-title">লোড হচ্ছে...</h1>
+    <div class="card legal-body" id="page-body" style="margin-top:14px"></div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+var p = queryParam('p') || pageFromPath() || 'about';
+var valid = ['about', 'terms', 'privacy', 'refund', 'delete'];
+if (valid.indexOf(p) === -1) { p = 'about'; }
+fetch('content/pages.json').then(function (r) { return r.json(); }).then(function (pages) {
+  var page = pages[p];
+  if (!page) {
+    document.getElementById('page-title').textContent = 'পেজটি পাওয়া যায়নি';
+    document.getElementById('page-body').innerHTML = '<p>এই পেজটি এখনো তৈরি হয়নি। <a href="index.html">হোমে ফিরুন</a></p>';
+    return;
+  }
+  document.title = page.title + ' — KBD TopUp';
+  document.getElementById('page-title').textContent = page.title;
+  var paras = String(page.body || '').split(/\n\s*\n/);
+  var html = '';
+  var i;
+  for (i = 0; i < paras.length; i++) {
+    var t = paras[i].replace(/^\s+|\s+$/g, '');
+    if (!t) { continue; }
+    if (/^[0-9]+\.\s/.test(t) || t === 'About Us' || t === 'Terms & Conditions' || t === 'Privacy Policy' || t === 'Refund & Return Policy' || t === 'Delete Account Policy' || t === 'What We Do' || t === 'Why Choose Us' || t === 'Our Commitment') {
+      html += '<h3 class="font-primary">' + esc(t) + '</h3>';
+    } else {
+      html += '<p>' + esc(t) + '</p>';
+    }
+  }
+  document.getElementById('page-body').innerHTML = html || '<p>শীঘ্রই আপডেট করা হবে।</p>';
+}).catch(function () {
+  document.getElementById('page-title').textContent = 'পেজটি লোড করা যায়নি';
+  document.getElementById('page-body').innerHTML = '<p>পরে আবার চেষ্টা করুন। <a href="index.html">হোমে ফিরুন</a></p>';
+});
+</script>
+</body>
+</html>

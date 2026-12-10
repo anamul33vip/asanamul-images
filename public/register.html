@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>রেজিস্টার — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <div class="form" style="margin-top:30px">
+    <div class="box-form" style="padding:24px">
+      <h1 class="font-primary" style="font-size:24px;text-align:center">নতুন অ্যাকাউন্ট</h1>
+      <p class="page-sub" style="text-align:center">রেজিস্টার করে টপ-আপ শুরু করুন</p>
+      <div class="msg" id="msg"></div>
+      <div class="field">
+        <label for="name">আপনার নাম</label>
+        <input type="text" id="name" placeholder="নাম লিখুন" maxlength="60">
+      </div>
+      <div class="field">
+        <label for="identifier">ইমেইল অথবা মোবাইল নম্বর</label>
+        <input type="text" id="identifier" placeholder="example@gmail.com অথবা 01XXXXXXXXX">
+        <div class="hint">ইমেইল (যেমন example@gmail.com) অথবা মোবাইল নম্বর (01XXXXXXXXX) — যেকোনো একটা দিন। এটা দিয়েই লগইন করতে হবে।</div>
+      </div>
+      <div class="field">
+        <label for="password">পাসওয়ার্ড</label>
+        <input type="password" id="password" placeholder="কমপক্ষে ৪ অক্ষর">
+      </div>
+      <div class="field">
+        <label for="password2">পাসওয়ার্ড আবার দিন</label>
+        <input type="password" id="password2" placeholder="পাসওয়ার্ড আবার লিখুন">
+      </div>
+      <button class="btn block" id="reg-btn">রেজিস্টার করুন</button>
+      <p style="text-align:center;margin-top:14px;color:#64748b;font-size:14px">অ্যাকাউন্ট আছে? <a href="login.html">লগইন করুন</a></p>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('profile');
+var msgEl = document.getElementById('msg');
+document.getElementById('reg-btn').onclick = function () {
+  hideMsg(msgEl);
+  var name = document.getElementById('name').value.replace(/^\s+|\s+$/g, '');
+  var ident = document.getElementById('identifier').value.replace(/^\s+|\s+$/g, '');
+  var pw = document.getElementById('password').value;
+  var pw2 = document.getElementById('password2').value;
+  if (name.length < 2) { showMsg(msgEl, 'আপনার নাম দিন', 'err'); return; }
+  if (!ident) { showMsg(msgEl, 'ইমেইল অথবা মোবাইল নম্বর দিন', 'err'); return; }
+  var isEmail = ident.indexOf('@') !== -1;
+  var digits = ident.replace(/[^0-9]/g, '');
+  if (!isEmail && (digits.length !== 11 || digits.charAt(0) !== '0')) { showMsg(msgEl, 'সঠিক ইমেইল অথবা মোবাইল নম্বর দিন (01XXXXXXXXX)', 'err'); return; }
+  if (isEmail && (ident.indexOf('.') === -1 || ident.length < 5)) { showMsg(msgEl, 'সঠিক ইমেইল দিন', 'err'); return; }
+  if (pw.length < 4) { showMsg(msgEl, 'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে', 'err'); return; }
+  if (pw !== pw2) { showMsg(msgEl, 'দুইবার পাসওয়ার্ড এক নয়', 'err'); return; }
+  var body = { name: name, password: pw };
+  if (isEmail) { body.email = ident; } else { body.phone = digits; }
+  var btn = document.getElementById('reg-btn');
+  btn.disabled = true; btn.textContent = 'রেজিস্টার হচ্ছে...';
+  api('POST', '/api/register', body).then(function (d) {
+    btn.disabled = false; btn.textContent = 'রেজিস্টার করুন';
+    if (!d || d.success === false || !d.token) {
+      showMsg(msgEl, (d && d.msg) ? d.msg : 'রেজিস্টার করা যায়নি', 'err');
+      return;
+    }
+    setToken(d.token);
+    postRefIfAny();
+    window.location.href = 'account.html';
+  });
+};
+</script>
+</body>
+</html>

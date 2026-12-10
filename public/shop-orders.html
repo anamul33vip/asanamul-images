@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>শপ অর্ডার — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <h1 class="page-title font-primary">আমার শপ অর্ডার</h1>
+  <p class="page-sub">ফিজিক্যাল প্রোডাক্টের (যেমন Kids Intelligence Book) অর্ডার এখানে দেখুন।</p>
+  <div class="msg" id="msg"></div>
+  <div id="shop-list"><p class="page-sub">লোড হচ্ছে...</p></div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('profile');
+if (!requireLogin('shop-orders.html')) { /* redirected */ }
+apiUser('GET', '/api/shop-orders').then(function (d) {
+  var host = document.getElementById('shop-list');
+  if (!d || d.success === false) {
+    host.innerHTML = '<div class="empty">' + esc((d && d.msg) ? d.msg : 'অর্ডার লোড করা যায়নি') + '</div>';
+    return;
+  }
+  var list = d.shop_orders || [];
+  if (!list.length) {
+    host.innerHTML = '<div class="empty">এখনো কোনো শপ অর্ডার নেই। <a href="index.html">শপিং করুন</a></div>';
+    return;
+  }
+  var html = '';
+  var i, j;
+  for (i = 0; i < list.length; i++) {
+    var o = list[i];
+    var itemsTxt = '';
+    for (j = 0; j < (o.items || []).length; j++) {
+      var it = o.items[j];
+      itemsTxt += esc(it.product_name) + ' — ' + esc(it.pack_label) + ' × ' + it.qty + '<br>';
+    }
+    html += '<div class="list-row"><div class="row-top"><div><div class="title">' + itemsTxt + '</div>'
+      + '<div class="meta">অর্ডার: ' + esc(o.id) + '<br>' + esc(o.name) + ' • ' + esc(o.phone) + '<br>' + esc(o.address)
+      + '<br>' + fmtDate(o.created_at) + ' • ' + esc(o.pay_method === 'cod' ? 'ক্যাশ অন ডেলিভারি' : 'ওয়ালেট পে') + '</div></div>'
+      + '<div style="text-align:right"><div style="font-weight:800;font-size:17px;color:#f56b01">' + fmtTk(o.total) + '</div>'
+      + '<div style="margin-top:6px">' + statusBadge(o.status) + '</div></div></div></div>';
+  }
+  host.innerHTML = html;
+});
+</script>
+</body>
+</html>

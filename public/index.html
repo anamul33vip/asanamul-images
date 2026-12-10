@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>KBD TopUp — FF ডায়মন্ড, Weekly/Monthly ও সোশ্যাল সার্ভিস</title>
+<meta name="description" content="KBD TopUp — Free Fire ডায়মন্ড, Weekly/Monthly প্যাক, Facebook, TikTok ও Instagram সার্ভিস। নিরাপদ ও দ্রুত টপ-আপ।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<div class="notice-bar" id="ticker"></div>
+
+<main class="container">
+  <div class="banner" id="banner">
+    <img id="banner-img" src="/images/banner-1.jpg" alt="KBD TopUp" onerror="this.style.display='none';">
+    <div class="banner-dots" id="banner-dots"></div>
+  </div>
+
+  <div class="chips" id="cat-chips"></div>
+  <div class="msg" id="home-msg"></div>
+  <div id="product-list"></div>
+
+  <div class="section" id="recent-wrap" style="display:none">
+    <h2 class="section-title">সর্বশেষ অর্ডার</h2>
+    <div id="recent-orders"></div>
+  </div>
+
+  <div class="section" id="lb-all"></div>
+  <div class="section" id="lb-monthly"></div>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+loadTicker();
+var allProducts = [];
+var allCategories = [];
+var activeCat = 0;
+var CAT_ORDER = ['FF UID TopUp', 'FF Special Offer', 'Tik Tok', 'Instagram', 'Facebook', 'YouTube', 'Telegram', 'Subscriptions'];
+var banners = [{ image: '/images/banner-1.jpg', link: '' }, { image: '/images/banner-2.jpg', link: '' }, { image: '/images/banner-3.jpg', link: '' }];
+var bannerIdx = 0;
+
+function bannerShow(i) {
+  bannerIdx = i;
+  var img = document.getElementById('banner-img');
+  img.style.display = '';
+  img.src = banners[i].image;
+  var dots = document.getElementById('banner-dots').getElementsByTagName('span');
+  var j;
+  for (j = 0; j < dots.length; j++) { dots[j].className = (j === i) ? 'on' : ''; }
+}
+function bannerDots() {
+  var host = document.getElementById('banner-dots');
+  var html = '';
+  var i;
+  for (i = 0; i < banners.length; i++) {
+    html += '<span class="' + (i === 0 ? 'on' : '') + '" onclick="bannerShow(' + i + ')"></span>';
+  }
+  host.innerHTML = html;
+}
+document.getElementById('banner-img').onclick = function () {
+  var link = banners[bannerIdx] && banners[bannerIdx].link;
+  if (link) { window.location.href = link; }
+};
+api('GET', '/api/banners').then(function (d) {
+  if (d && d.banners && d.banners.length) {
+    banners = d.banners;
+    bannerShow(0);
+  }
+  bannerDots();
+});
+bannerDots();
+setInterval(function () { bannerShow((bannerIdx + 1) % banners.length); }, 5000);
+
+/* Notice modal (live: notice shown on first visit, dismissible). */
+(function () {
+  var shown = false;
+  try { shown = !!sessionStorage.getItem('notice_modal_shown'); } catch (e) {}
+  if (shown) { return; }
+  api('GET', '/api/settings').then(function (d) {
+    var notice = d && d.settings && d.settings.notice;
+    if (!notice) { return; }
+    try { sessionStorage.setItem('notice_modal_shown', '1'); } catch (e) {}
+    var back = document.createElement('div');
+    back.className = 'modal-backdrop';
+    back.innerHTML = '<div class="modal-card"><h3 class="font-primary">নোটিশ</h3>'
+      + '<p style="margin:12px 0;color:#334155">' + esc(notice) + '</p>'
+      + '<button class="btn block" id="notice-ok">ঠিক আছে</button>'
+      + '<p style="text-align:center;margin-top:10px"><a href="notice.html">সব নোটিশ দেখুন</a></p></div>';
+    document.body.appendChild(back);
+    document.getElementById('notice-ok').onclick = function () {
+      if (back.parentNode) { back.parentNode.removeChild(back); }
+    };
+  });
+})();
+
+function relTime(iso) {
+  if (!iso) { return ''; }
+  var t = new Date(iso).getTime();
+  if (isNaN(t)) { return ''; }
+  var diff = Math.max(0, Date.now() - t);
+  var mins = Math.floor(diff / 60000);
+  if (mins < 1) { return 'just now'; }
+  if (mins < 60) { return mins + ' minutes ago'; }
+  var hrs = Math.floor(mins / 60);
+  if (hrs < 24) { return hrs + ' hours ago'; }
+  return Math.floor(hrs / 24) + ' days ago';
+}
+api('GET', '/api/recent-orders').then(function (d) {
+  var list = (d && d.orders) || [];
+  if (!list.length) { return; }
+  var host = document.getElementById('recent-orders');
+  var html = '';
+  var i;
+  for (i = 0; i < list.length; i++) {
+    var o = list[i];
+    html += '<div class="recent-row"><div><b>' + esc(o.productName || '') + '</b>'
+      + (o.packLabel ? ' — ' + esc(o.packLabel) : '')
+      + '<br><span style="color:#64748b">' + relTime(o.created_at) + '</span></div>'
+      + '<div style="text-align:right"><b style="color:#f56b01">' + fmtTk(o.price) + '</b>'
+      + '<br>' + statusBadge(o.status || 'completed') + '</div></div>';
+  }
+  host.innerHTML = html;
+  document.getElementById('recent-wrap').style.display = 'block';
+});
+
+function cardHtml(p) {
+  var min = minPackPrice(p);
+  var hot = (String(p.id) === '72') ? '<div class="hot-badge">Hot</div>' : '';
+  var html = '<div class="product-card" onclick="goProduct(\'' + esc(String(p.id)) + '\')">' + hot;
+  html += thumbHtml(p);
+  html += '<h3>' + esc(p.name) + '</h3>';
+  if (min > 0) { html += '<div class="from"><small>থেকে</small> ' + fmtPriceTk(min) + '</div>'; }
+  html += '</div>';
+  return html;
+}
+function goProduct(id) { window.location.href = 'product.html?id=' + encodeURIComponent(id); }
+
+function renderChips() {
+  var host = document.getElementById('cat-chips');
+  var html = '<button class="chip' + (activeCat === 0 ? ' active' : '') + '" onclick="setCat(0)">সবগুলো</button>';
+  var i;
+  for (i = 0; i < allCategories.length; i++) {
+    var c = allCategories[i];
+    html += '<button class="chip' + (String(activeCat) === String(c.id) ? ' active' : '') + '" onclick="setCat(' + c.id + ')">' + esc(c.name) + '</button>';
+  }
+  host.innerHTML = html;
+}
+function setCat(id) { activeCat = id; renderChips(); renderProducts(); }
+
+function renderProducts() {
+  var host = document.getElementById('product-list');
+  var groups = {};
+  var order = [];
+  var i, p;
+  for (i = 0; i < allProducts.length; i++) {
+    p = allProducts[i];
+    if (activeCat !== 0 && String(p.category_id) !== String(activeCat)) { continue; }
+    var key = p.category || 'অন্যান্য';
+    if (!groups[key]) { groups[key] = []; order.push(key); }
+    groups[key].push(p);
+  }
+  order.sort(function (a, b) {
+    var ia = CAT_ORDER.indexOf(a);
+    var ib = CAT_ORDER.indexOf(b);
+    if (ia === -1) { ia = 99; }
+    if (ib === -1) { ib = 99; }
+    if (ia !== ib) { return ia - ib; }
+    return a < b ? -1 : 1;
+  });
+  if (!order.length) {
+    host.innerHTML = '<div class="empty">এখনো কোনো প্রোডাক্ট নেই।</div>';
+    return;
+  }
+  var html = '';
+  for (i = 0; i < order.length; i++) {
+    html += '<h2 class="cat-title">' + esc(order[i]) + '</h2><div class="grid">';
+    var items = groups[order[i]];
+    var j;
+    for (j = 0; j < items.length; j++) { html += cardHtml(items[j]); }
+    html += '</div>';
+  }
+  host.innerHTML = html;
+}
+
+api('GET', '/api/products').then(function (d) {
+  if (!d || d.success === false) {
+    showMsg(document.getElementById('home-msg'), (d && d.msg) ? d.msg : 'প্রোডাক্ট লোড করা যায়নি', 'err');
+    document.getElementById('product-list').innerHTML = '<div class="empty">প্রোডাক্ট লোড করা যায়নি — পরে আবার চেষ্টা করুন।</div>';
+    return;
+  }
+  allProducts = d.products || [];
+  allCategories = d.categories || [];
+  renderChips();
+  renderProducts();
+});
+
+loadLeaderboardCard('lb-all', 'all', 'Top Ranked Users', 'Highest spenders on this shop', 'leaderboard.html');
+loadLeaderboardCard('lb-monthly', 'monthly', 'Monthly Leaderboard', 'Top spenders this month', 'leaderboard.html?period=monthly');
+</script>
+</body>
+</html>

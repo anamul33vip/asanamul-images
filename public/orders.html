@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>আমার অর্ডার — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <h1 class="page-title font-primary">আমার অর্ডার</h1>
+  <p class="page-sub">আপনার সব অর্ডারের অবস্থা এখানে দেখুন।</p>
+  <div class="msg" id="msg"></div>
+  <div id="order-list"><p class="page-sub">লোড হচ্ছে...</p></div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('orders');
+if (!requireLogin('orders.html')) { /* redirected */ }
+apiUser('GET', '/api/orders').then(function (d) {
+  var host = document.getElementById('order-list');
+  if (!d || d.success === false) {
+    host.innerHTML = '<div class="empty">' + esc((d && d.msg) ? d.msg : 'অর্ডার লোড করা যায়নি') + '</div>';
+    return;
+  }
+  var list = d.orders || [];
+  if (!list.length) {
+    host.innerHTML = '<div class="empty">এখনো কোনো অর্ডার নেই। <a href="index.html">টপ-আপ করুন</a></div>';
+    return;
+  }
+  var html = '';
+  var i, k;
+  for (i = 0; i < list.length; i++) {
+    var o = list[i];
+    var fieldsTxt = '';
+    if (o.fields) {
+      var keys = Object.keys(o.fields);
+      for (k = 0; k < keys.length; k++) {
+        fieldsTxt += esc(keys[k]) + ': <b>' + esc(o.fields[keys[k]]) + '</b><br>';
+      }
+    }
+    html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(o.productName) + ' — ' + esc(o.packLabel) + '</div>'
+      + '<div class="meta">' + fieldsTxt
+      + 'অর্ডার আইডি: ' + esc(o.id) + '<br>' + fmtDate(o.created_at)
+      + (o.note ? '<br>নোট: ' + esc(o.note) : '') + '</div></div>'
+      + '<div style="text-align:right"><div style="font-weight:800;font-size:17px;color:#f56b01">' + fmtTk(o.price) + '</div>'
+      + '<div style="margin-top:6px">' + statusBadge(o.status) + '</div></div></div></div>';
+  }
+  host.innerHTML = html;
+});
+</script>
+</body>
+</html>

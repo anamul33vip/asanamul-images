@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>আমার ঠিকানা — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <h1 class="page-title font-primary">আমার ঠিকানা</h1>
+  <p class="page-sub">চেকআউটে আপনার ডিফল্ট ঠিকানা স্বয়ংক্রিয়ভাবে পূরণ হয়।</p>
+  <div class="msg" id="msg"></div>
+  <div id="addr-list"><p class="page-sub">লোড হচ্ছে...</p></div>
+  <div class="card form" style="max-width:560px;margin-top:16px">
+    <h3 class="font-primary">নতুন ঠিকানা যোগ করুন</h3>
+    <div class="field"><label for="a-label">নাম (যেমন বাড়ি / অফিস)</label><input type="text" id="a-label" placeholder="বাড়ি"></div>
+    <div class="field"><label for="a-name">আপনার নাম</label><input type="text" id="a-name"></div>
+    <div class="field"><label for="a-phone">ফোন নম্বর</label><input type="tel" id="a-phone" placeholder="01XXXXXXXXX" maxlength="11"></div>
+    <div class="field"><label for="a-address">সম্পূর্ণ ঠিকানা</label><textarea id="a-address" rows="3"></textarea></div>
+    <div class="check-row"><input type="checkbox" id="a-default"><label for="a-default">ডিফল্ট ঠিকানা করুন</label></div>
+    <button class="btn block" id="a-save">ঠিকানা সেভ করুন</button>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('profile');
+if (!requireLogin('address.html')) { /* redirected */ }
+var msgEl = document.getElementById('msg');
+function loadAddresses() {
+  apiUser('GET', '/api/addresses').then(function (d) {
+    var host = document.getElementById('addr-list');
+    var list = (d && d.addresses) || [];
+    if (!list.length) {
+      host.innerHTML = '<div class="empty">এখনো কোনো ঠিকানা সেভ করা হয়নি।</div>';
+      return;
+    }
+    var html = '';
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var a = list[i];
+      html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(a.label) + (a.is_default ? ' <span class="badge approved">ডিফল্ট</span>' : '') + '</div>'
+        + '<div class="meta">' + esc(a.name) + ' • ' + esc(a.phone) + '<br>' + esc(a.address) + '</div></div>'
+        + '<div><button class="btn small danger" onclick="delAddress(\'' + esc(a.id) + '\')">মুছুন</button></div></div></div>';
+    }
+    host.innerHTML = html;
+  });
+}
+function delAddress(id) {
+  if (!window.confirm('এই ঠিকানাটি মুছবেন?')) { return; }
+  apiUser('DELETE', '/api/addresses?id=' + encodeURIComponent(id)).then(function (d) {
+    if (!d || d.success === false) { showMsg(msgEl, (d && d.msg) ? d.msg : 'মোছা যায়নি', 'err'); return; }
+    showMsg(msgEl, (d.msg || 'ঠিকানা মুছে গেছে'), 'ok');
+    loadAddresses();
+  });
+}
+loadAddresses();
+document.getElementById('a-save').onclick = function () {
+  hideMsg(msgEl);
+  var label = document.getElementById('a-label').value.replace(/^\s+|\s+$/g, '') || 'বাড়ি';
+  var name = document.getElementById('a-name').value.replace(/^\s+|\s+$/g, '');
+  var phone = document.getElementById('a-phone').value.replace(/[^0-9]/g, '');
+  var address = document.getElementById('a-address').value.replace(/^\s+|\s+$/g, '');
+  var isDefault = document.getElementById('a-default').checked;
+  if (!name || !phone || !address) { showMsg(msgEl, 'নাম, ফোন ও ঠিকানা দিন', 'err'); return; }
+  var btn = document.getElementById('a-save');
+  btn.disabled = true; btn.textContent = 'সেভ হচ্ছে...';
+  apiUser('POST', '/api/addresses', { label: label, name: name, phone: phone, address: address, is_default: isDefault }).then(function (d) {
+    btn.disabled = false; btn.textContent = 'ঠিকানা সেভ করুন';
+    if (!d || d.success === false) { showMsg(msgEl, (d && d.msg) ? d.msg : 'সেভ হয়নি', 'err'); return; }
+    showMsg(msgEl, 'ঠিকানা সেভ হয়েছে', 'ok');
+    document.getElementById('a-label').value = '';
+    document.getElementById('a-name').value = '';
+    document.getElementById('a-phone').value = '';
+    document.getElementById('a-address').value = '';
+    document.getElementById('a-default').checked = false;
+    loadAddresses();
+  });
+};
+</script>
+</body>
+</html>

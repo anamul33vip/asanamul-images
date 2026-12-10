@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>আমার লেভেল — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <h1 class="page-title font-primary">বোনাস লেভেল</h1>
+  <p class="page-sub">যত বেশি খরচ, তত বেশি লেভেল — প্রতিটি সম্পন্ন অর্ডারে লেভেল বোনাস ওয়ালেটে যোগ হয়।</p>
+  <div class="msg" id="msg"></div>
+  <div class="card" id="my-level"><p class="page-sub">লোড হচ্ছে...</p></div>
+  <div class="tbl-wrap" style="margin-top:16px">
+    <table class="tbl">
+      <thead><tr><th>লেভেল</th><th>মোট খরচ</th><th>বোনাস</th></tr></thead>
+      <tbody id="level-rows"></tbody>
+    </table>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('profile');
+if (!requireLogin('level.html')) { /* redirected */ }
+apiUser('GET', '/api/me').then(function (d) {
+  if (!d || d.success === false || !d.user) {
+    showMsg(document.getElementById('msg'), 'লগইন করুন', 'err');
+    return;
+  }
+  var spent = d.lifetime_spend || 0;
+  var cur = d.level;
+  var html = '<p><b>আপনার মোট খরচ:</b> ' + fmtTk(spent) + '</p>'
+    + '<p><b>বর্তমান লেভেল:</b> ' + (cur ? '<span class="lb-tier">' + esc(cur.name) + '</span> — প্রতি অর্ডারে ' + cur.bonus + '% বোনাস' : 'এখনো কোনো লেভেল নেই') + '</p>';
+  var levels = d.levels || [];
+  var next = null;
+  var i;
+  for (i = 0; i < levels.length; i++) {
+    if (spent < levels[i].amount) { next = levels[i]; break; }
+  }
+  if (next) {
+    html += '<p>পরের লেভেল <b>' + esc(next.name) + '</b> পেতে আরো ' + fmtTk(next.amount - spent) + ' খরচ করুন।</p>';
+  } else if (levels.length) {
+    html += '<p>আপনি সর্বোচ্চ লেভেলে আছেন — অভিনন্দন!</p>';
+  }
+  document.getElementById('my-level').innerHTML = html;
+  var rows = '';
+  for (i = 0; i < levels.length; i++) {
+    var lv = levels[i];
+    var mine = cur && cur.name === lv.name;
+    rows += '<tr' + (mine ? ' style="background:#fff7ed"' : '') + '><td><b>' + esc(lv.name) + '</b>' + (mine ? ' <span class="lb-tier">আপনার লেভেল</span>' : '') + '</td>'
+      + '<td>' + fmtTk(lv.amount) + '</td><td>' + lv.bonus + '%</td></tr>';
+  }
+  document.getElementById('level-rows').innerHTML = rows;
+});
+</script>
+</body>
+</html>
