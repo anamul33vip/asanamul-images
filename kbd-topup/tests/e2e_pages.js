@@ -147,9 +147,9 @@ async function main() {
   var dead6 = await req('GET', '/topup/30');
   check('bare /topup/<id> (no slug) -> 404 like live', dead6.status === 404);
   var sm = await req('GET', '/sitemap.xml');
-  check('sitemap.xml 200 + xml content-type', sm.status === 200 && (sm.headers['content-type'] || '').indexOf('xml') !== -1 && sm.text.indexOf('kbdtopup.com') !== -1, 'got ' + sm.status + ' ' + sm.headers['content-type']);
+  check('sitemap.xml 200 + new domain, no old domain', sm.status === 200 && (sm.headers['content-type'] || '').indexOf('xml') !== -1 && sm.text.indexOf('https://kbd-topup.onrender.com/') !== -1 && sm.text.indexOf('https://kbdtopup.com') === -1, 'got ' + sm.status + ' ' + sm.headers['content-type']);
   var rb = await req('GET', '/robots.txt');
-  check('robots.txt 200 + sitemap line', rb.status === 200 && rb.text.indexOf('Sitemap: https://kbdtopup.com/sitemap.xml') !== -1, 'got ' + rb.status);
+  check('robots.txt 200 + new-domain sitemap line', rb.status === 200 && rb.text.indexOf('Sitemap: https://kbd-topup.onrender.com/sitemap.xml') !== -1 && rb.text.indexOf('https://kbdtopup.com') === -1, 'got ' + rb.status);
 
   /* auth autofill + card/notice fixes (static markup checks) */
   var lgHtml = await req('GET', '/login.html');
@@ -158,6 +158,12 @@ async function main() {
   var rgHtml = await req('GET', '/register.html');
   check('register.html has form + autocomplete username/new-password/name', rgHtml.status === 200 && rgHtml.text.indexOf('<form') !== -1 && rgHtml.text.indexOf('autocomplete="username"') !== -1 && rgHtml.text.indexOf('autocomplete="new-password"') !== -1 && rgHtml.text.indexOf('autocomplete="name"') !== -1, 'got ' + rgHtml.status);
   check('register identifier keeps type=text (email or phone)', rgHtml.status === 200 && rgHtml.text.indexOf('type="email"') === -1, 'got ' + rgHtml.status);
+  /* Google sign-in: real GIS button (not the old "coming soon" toast) */
+  var GOOGLE_ID = '1012718180576-k3vulhucbapv28co7um9243a9alupmsm.apps.googleusercontent.com';
+  check('login.html has real Google button (GIS + client id + G logo)', lgHtml.status === 200 && lgHtml.text.indexOf('accounts.google.com/gsi/client') !== -1 && lgHtml.text.indexOf(GOOGLE_ID) !== -1 && lgHtml.text.indexOf('Google দিয়ে সাইন ইন') !== -1 && lgHtml.text.indexOf('EA4335') !== -1 && lgHtml.text.indexOf('4285F4') !== -1 && lgHtml.text.indexOf('শীঘ্রই আসছে') === -1, 'got ' + lgHtml.status);
+  check('register.html has real Google button (GIS + client id + G logo)', rgHtml.status === 200 && rgHtml.text.indexOf('accounts.google.com/gsi/client') !== -1 && rgHtml.text.indexOf(GOOGLE_ID) !== -1 && rgHtml.text.indexOf('Google দিয়ে রেজিস্টার করুন') !== -1 && rgHtml.text.indexOf('EA4335') !== -1 && rgHtml.text.indexOf('4285F4') !== -1 && rgHtml.text.indexOf('শীঘ্রই আসছে') === -1, 'got ' + rgHtml.status);
+  var gGet = await req('GET', '/api/auth/google');
+  check('GET /api/auth/google -> 401 (not 404)', gGet.status === 401, 'got ' + gGet.status);
   var appJs = await req('GET', '/app.js');
   check('ticker more-link points to notice.html', appJs.status === 200 && appJs.text.indexOf('notice-more" href="notice.html"') !== -1, 'got ' + appJs.status);
   check('app.js has coin card helpers', appJs.status === 200 && appJs.text.indexOf('minPackCoins') !== -1 && appJs.text.indexOf('cardPriceHtml') !== -1 && appJs.text.indexOf('fmtCoins') !== -1, 'got ' + appJs.status);

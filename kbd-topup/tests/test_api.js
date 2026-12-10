@@ -75,6 +75,7 @@ var EMAIL = 'testuser' + runTag + '@example.com';
 var created = { users: [], products: [], deposits: [], orders: [], notices: [], banners: [], coupons: [],
   shopOrders: [], addresses: [], reviews: [] };
 var EMAIL2 = 'testuser2' + runTag + '@example.com';
+var GOOG_EMAIL = 'googleonly' + runTag + '@example.com';
 
 /* Stub gateway + UID-lookup server: mimics the original gateway's verify
  * endpoint and UID lookup so the hook is tested for real. */
@@ -121,6 +122,7 @@ function cleanup() {
   jobs.push(del('/users_by_phone/' + '880' + PHONE.slice(1)));
   jobs.push(del('/users_by_email/' + EMAIL.replace(/\./g, '_')));
   jobs.push(del('/users_by_email/' + EMAIL2.replace(/\./g, '_')));
+  jobs.push(del('/users_by_email/' + GOOG_EMAIL.replace(/\./g, '_')));
   created.products.forEach(function (id) { jobs.push(del('/products/' + id)); });
   created.deposits.forEach(function (id) { jobs.push(del('/deposits/' + id)); });
   created.orders.forEach(function (id) { jobs.push(del('/orders/' + id)); });
@@ -211,6 +213,28 @@ async function main() {
   var tok = lg.body.token;
   var badPw = await req('POST', '/api/login', { phone: phone, password: 'nope' });
   check('login wrong pw -> 401', badPw.status === 401);
+
+  /* Google sign-in: POST /api/auth/google (GIS ID token, verified
+   * server-side against Google tokeninfo) */
+  var gNoBody = await req('POST', '/api/auth/google', {});
+  check('google auth missing token -> 400', gNoBody.status === 400, JSON.stringify(gNoBody.body));
+  var gGet = await req('GET', '/api/auth/google');
+  check('google auth GET -> 401 (not 404)', gGet.status === 401, JSON.stringify(gGet.body));
+  var admBefore = await req('GET', '/api/admin/users', null, adminTok);
+  var usersBefore = (admBefore.body.users || []).length;
+  var gBad = await req('POST', '/api/auth/google', { credential: 'garbage-token' });
+  check('google auth garbage token -> 401', gBad.status === 401, JSON.stringify(gBad.body));
+  var gBad2 = await req('POST', '/api/auth/google', { credential: 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiJ3cm9uZy1jbGllbnQtaWQiLCJzdWIiOiIxMjM0NTY3ODkwIiwiZW1haWwiOiJmYWtlQGV4YW1wbGUuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsImV4cCI6OTk5OTk5OTk5OX0.fake-signature' });
+  check('google auth fake JWT -> 401', gBad2.status === 401, JSON.stringify(gBad2.body));
+  var admAfter = await req('GET', '/api/admin/users', null, adminTok);
+  check('google auth failures create no user', admAfter.status === 200 && (admAfter.body.users || []).length === usersBefore, 'before ' + usersBefore + ' after ' + ((admAfter.body.users || []).length));
+  /* Google-only account (empty password_hash) can never use password login */
+  var GOOG_UID = 'u_googleonly_' + runTag;
+  await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/users/' + GOOG_UID + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: GOOG_UID, name: 'Google Only', phone: '', email: GOOG_EMAIL, password_hash: '', wallet: 0, coins: 0, created_at: new Date().toISOString() }) });
+  await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/users_by_email/' + GOOG_EMAIL.replace(/\./g, '_') + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(GOOG_UID) });
+  created.users.push(GOOG_UID);
+  var lgGoog = await req('POST', '/api/login', { identifier: GOOG_EMAIL, password: 'anything123' });
+  check('google-only user password login -> 401', lgGoog.status === 401, JSON.stringify(lgGoog.body));
 
   /* order with empty wallet -> 400 */
   var o0 = await req('POST', '/api/order', { product_id: pid, pack_label: '25 Diamond', fields: { 'FF UID': '123456' } }, tok);

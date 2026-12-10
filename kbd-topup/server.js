@@ -25,6 +25,7 @@
 'use strict';
 
 var http = require('http');
+var https = require('https');
 var crypto = require('crypto');
 var fs = require('fs');
 var path = require('path');
@@ -34,6 +35,12 @@ var RTDB = 'https://as-anamul-default-rtdb.firebaseio.com';
 var BASE = '/adwatch/cfg/kbdtopup';
 var ADMIN_USER = process.env.TOPUP_ADMIN_USER || '';
 var ADMIN_PASS = process.env.TOPUP_ADMIN_PASS || '';
+/* Google Sign-In (live 2026-12-10): OAuth client "KBD TopUp" (Web) in
+ * project as-anamul, JS origin https://kbd-topup.onrender.com. The
+ * client ID is public by design (it is embedded in login/register).
+ * Consent screen is in TESTING status — only test users can sign in
+ * until it is published to Production. */
+var GOOGLE_CLIENT_ID = '1012718180576-k3vulhucbapv28co7um9243a9alupmsm.apps.googleusercontent.com';
 
 /* ---------- small helpers (same conventions as kbd_esports server.js) --- */
 function nowMs() { return Date.now(); }
@@ -704,8 +711,8 @@ function apiLeaderboard(req, res, q) {
 function apiRegister(req, res, body) {
   var name = String(body.name || '').trim().slice(0, 60);
   /* Live site logs in with EMAIL + password (+ Google). The rebuild
-   * accepts EMAIL or PHONE as the identifier (Google sign-in needs the
-   * owner's Google Cloud OAuth client — not set up here). */
+   * accepts EMAIL or PHONE as the identifier; Google sign-in is live
+   * via POST /api/auth/google (GIS ID token, verified server-side). */
   var email = String(body.email || '').toLowerCase().trim();
   var phone = '';
   if (body.phone) { phone = normPhone(body.phone); }
@@ -746,10 +753,123 @@ function apiLogin(req, res, body) {
     if (!uidVal) { errJson(res, 401, 'ইমেইল/নম্বর বা পাসওয়ার্ড ভুল'); return null; }
     var id = (typeof uidVal === 'string') ? uidVal : uidVal.id;
     return dbGet('/users/' + safeKey(id)).then(function (u) {
-      if (!u || !checkPassword(pw, u.password_hash)) { errJson(res, 401, 'ইমেইল/নম্বর বা পাসওয়ার্ড ভুল'); return null; }
+      /* Google-only accounts have an empty password_hash and can NEVER
+       * log in with a password — Google sign-in only. */
+      if (!u || !u.password_hash) { errJson(res, 401, 'এই অ্যাকাউন্টটি Google দিয়ে খোলা হয়েছে — Google দিয়ে লগইন করুন'); return null; }
+      if (!checkPassword(pw, u.password_hash)) { errJson(res, 401, 'ইমেইল/নম্বর বা পাসওয়ার্ড ভুল'); return null; }
       if (u.blocked) { errJson(res, 403, 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে — সাপোর্টে যোগাযোগ করুন'); return null; }
       return issueSession(u.id, 'user').then(function (sess) {
         ok(res, { token: sess.token, user: publicUser(u) });
+      });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+/* ---------- Google Sign-In (Google Identity Services) -------------------
+ * Frontend sends the GIS ID token (credential). The token is verified
+ * server-side against Google's tokeninfo endpoint (Node https, 8 s
+ * timeout): aud must equal our client ID, iss must be Google's, exp
+ * must be in the future, email must be present + verified. No token is
+ * ever trusted from the client alone. Find-or-create by google_sub
+ * first, then by email; new users get a unique username from the email
+ * prefix. Google-only accounts keep an empty password_hash and can
+ * never log in with a password (see apiLogin guard). */
+function verifyGoogleToken(credential) {
+  return new Promise(function (resolve) {
+    var url = 'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential);
+    var done = false;
+    function finish(err, data) {
+      if (done) { return; }
+      done = true;
+      if (err) { resolve({ ok: false, error: err }); return; }
+      resolve({ ok: true, data: data });
+    }
+    var req2;
+    try {
+      req2 = https.get(url, function (res) {
+        var chunks = [];
+        res.on('data', function (c) { chunks.push(c); });
+        res.on('end', function () {
+          var txt = Buffer.concat(chunks).toString('utf8');
+          var j = null;
+          try { j = JSON.parse(txt); } catch (e) {}
+          if (res.statusCode !== 200 || !j) { finish('bad_token'); return; }
+          finish(null, j);
+        });
+      });
+    } catch (e) { finish('network_error'); return; }
+    req2.on('error', function () { finish('network_error'); });
+    req2.setTimeout(8000, function () { try { req2.destroy(); } catch (e2) {} finish('timeout'); });
+  });
+}
+function pickGoogleUsername(base, n) {
+  var cand = n === 0 ? base : base + n;
+  return dbGet('/users_by_name/' + safeKey(cand)).then(function (v) {
+    if (!v) { return cand; }
+    return pickGoogleUsername(base, n + 1);
+  });
+}
+function apiGoogleAuth(req, res, body, method) {
+  if (method !== 'POST') { errJson(res, 401, 'Google টোকেন দিন'); return Promise.resolve(); }
+  var credential = String((body && body.credential) || '').trim();
+  if (!credential) { errJson(res, 400, 'Google টোকেন পাওয়া যায়নি'); return Promise.resolve(); }
+  return verifyGoogleToken(credential).then(function (v) {
+    if (!v.ok) { errJson(res, 401, 'Google যাচাই করা যায়নি — আবার চেষ্টা করুন'); return null; }
+    var t = v.data;
+    if (t.aud !== GOOGLE_CLIENT_ID) { errJson(res, 401, 'Google যাচাই করা যায়নি — আবার চেষ্টা করুন'); return null; }
+    if (t.iss !== 'https://accounts.google.com' && t.iss !== 'accounts.google.com') { errJson(res, 401, 'Google যাচাই করা যায়নি — আবার চেষ্টা করুন'); return null; }
+    var expMs = parseInt(t.exp, 10) * 1000;
+    if (!expMs || expMs <= nowMs()) { errJson(res, 401, 'Google সেশন শেষ হয়ে গেছে — আবার চেষ্টা করুন'); return null; }
+    var email = String(t.email || '').toLowerCase().trim();
+    if (!email || !validEmail(email)) { errJson(res, 401, 'Google অ্যাকাউন্টে ইমেইল পাওয়া যায়নি'); return null; }
+    if (String(t.email_verified) !== 'true' && t.email_verified !== true) { errJson(res, 401, 'Google ইমেইল যাচাই করা হয়নি'); return null; }
+    var sub = String(t.sub || '');
+    if (!sub) { errJson(res, 401, 'Google যাচাই করা যায়নি — আবার চেষ্টা করুন'); return null; }
+    var gName = String(t.name || '').trim().slice(0, 60) || email.split('@')[0];
+    var gPic = String(t.picture || '').slice(0, 500);
+    return dbGet('/users_by_google_sub/' + safeKey(sub)).then(function (subUid) {
+      if (subUid) {
+        var id0 = (typeof subUid === 'string') ? subUid : subUid.id;
+        return dbGet('/users/' + safeKey(id0));
+      }
+      return findUserByEmail(email).then(function (emUid) {
+        if (!emUid) { return null; }
+        var id1 = (typeof emUid === 'string') ? emUid : emUid.id;
+        return dbGet('/users/' + safeKey(id1));
+      });
+    }).then(function (u) {
+      if (u) {
+        if (u.blocked) { errJson(res, 403, 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে — সাপোর্টে যোগাযোগ করুন'); return null; }
+        if (u.google_sub && u.google_sub !== sub) { errJson(res, 401, 'এই ইমেইল অন্য Google অ্যাকাউন্টের সঙ্গে যুক্ত আছে'); return null; }
+        var changed = false;
+        if (!u.google_sub) { u.google_sub = sub; changed = true; }
+        if (gPic && !u.picture) { u.picture = gPic; changed = true; }
+        if (!u.email_verified) { u.email_verified = true; changed = true; }
+        var jobs = [dbPut('/users_by_google_sub/' + safeKey(sub), u.id)];
+        if (changed) { jobs.push(saveUser(u)); }
+        return Promise.all(jobs).then(function () {
+          return issueSession(u.id, 'user').then(function (sess) {
+            audit('user_google_login', u.id, u.name);
+            ok(res, { token: sess.token, user: publicUser(u) });
+          });
+        });
+      }
+      var base = email.split('@')[0].replace(/[^a-z0-9._-]/g, '').slice(0, 30) || 'user';
+      return pickGoogleUsername(base, 0).then(function (username) {
+        var nu = { id: uid('u'), username: username, name: gName, phone: '', email: email,
+          password_hash: '', google_sub: sub, email_verified: true, picture: gPic,
+          wallet: 0, coins: 0, created_at: iso() };
+        return saveUser(nu).then(function () {
+          return Promise.all([
+            dbPut('/users_by_email/' + safeKey(email), nu.id),
+            dbPut('/users_by_google_sub/' + safeKey(sub), nu.id),
+            dbPut('/users_by_name/' + safeKey(username), nu.id)
+          ]);
+        }).then(function () {
+          return issueSession(nu.id, 'user');
+        }).then(function (sess) {
+          audit('user_register_google', nu.id, gName);
+          ok(res, { token: sess.token, user: publicUser(nu) });
+        });
       });
     });
   }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
@@ -1809,6 +1929,7 @@ var server = http.createServer(function (req, res) {
       if (method === 'GET' && pathname === '/api/leaderboard') { return done(apiLeaderboard(req, res, query)); }
       if (method === 'POST' && pathname === '/api/register') { return done(apiRegister(req, res, body)); }
       if (method === 'POST' && pathname === '/api/login') { return done(apiLogin(req, res, body)); }
+      if (pathname === '/api/auth/google') { return done(apiGoogleAuth(req, res, body, method)); }
       if (method === 'POST' && pathname === '/api/logout') { return done(apiLogout(req, res)); }
       if (method === 'GET' && pathname === '/api/me') { return done(apiMe(req, res)); }
       if (method === 'POST' && pathname === '/api/deposit') { return done(apiDeposit(req, res, body)); }
