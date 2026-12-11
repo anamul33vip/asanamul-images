@@ -52,7 +52,13 @@ nav.desktop a:hover { color: #f56b01; text-decoration: none; }
 .wallet-pill .wp-plus { display: inline-grid; place-items: center; width: 36px; height: 36px; background: #1d4ed8; color: #fff; font-size: 20px; font-weight: 800; line-height: 1; }
 .wallet-pill:hover { text-decoration: none; }
 .avatar-circle { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 9999px; background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; font-weight: 800; font-size: 17px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-@media (max-width: 640px) { .header-search, .lang-pill { display: none; } }
+/* Mobile header must fit 360px (old site: logo + lang + avatar, no wallet pill
+ * in the header; ours adds the wallet pill, so the logo yields instead).
+ * Budget at 360px: container padding 16 -> content 344; brand 128+8=136 +
+ * gap 8 + avatar 38 + wallet pill (worst 7-digit balance ~156) = 338 <= 344.
+ * The min-width:0 + max-width:100% safety net lets the logo shrink further
+ * instead of ever clipping the wallet pill. */
+@media (max-width: 640px) { .header-search, .lang-pill { display: none; } .header-in { gap: 8px; } .brand { min-width: 0; } .brand img { width: 8rem; max-width: 100%; } }
 .user-name { color: #101c49; font-weight: 600; font-size: 14px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- notice marquee ---------- */
