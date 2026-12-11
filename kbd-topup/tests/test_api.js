@@ -302,7 +302,7 @@ async function main() {
   check('reverify setup: mismatch deposit pending', dRvBad.status === 200 && dRvBad.body.deposit && dRvBad.body.deposit.status === 'pending', JSON.stringify(dRvBad.body));
   created.deposits.push(dRvBad.body.deposit.id);
   var rvBad = await req('POST', '/api/deposits/reverify', { deposit_id: dRvBad.body.deposit.id }, tok3);
-  check('reverify mismatch stays pending, clear message', rvBad.status === 200 && rvBad.body.deposit && rvBad.body.deposit.status === 'pending' && rvBad.body.verify && rvBad.body.verify.state === 'mismatch' && rvBad.body.message === 'ট্রানজেকশন মেলেনি — ট্রানজেকশন আইডি ভুল হলে আবার চেষ্টা করুন', JSON.stringify(rvBad.body));
+  check('reverify mismatch stays pending, clear message', rvBad.status === 200 && rvBad.body.deposit && rvBad.body.deposit.status === 'pending' && rvBad.body.verify && rvBad.body.verify.state === 'mismatch' && rvBad.body.message === 'আপনার ট্রানজেকশন আইডি ভুল হয়েছে, আবার চেষ্টা করুন', JSON.stringify(rvBad.body));
   var meRv0 = await req('GET', '/api/me', null, tok3);
   check('reverify mismatch: wallet still 0', meRv0.status === 200 && meRv0.body.user.wallet === 0, JSON.stringify(meRv0.body));
   var rvOther = await req('POST', '/api/deposits/reverify', { deposit_id: dRvBad.body.deposit.id }, tok);

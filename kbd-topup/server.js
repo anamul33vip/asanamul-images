@@ -1265,7 +1265,7 @@ function apiDepositReverify(req, res, body) {
           dep.verify_note = 'mismatch';
           return dbPut('/deposits/' + dep.id, dep).then(function () {
             ok(res, { deposit: dep, verify: { state: 'mismatch' },
-              message: 'ট্রানজেকশন মেলেনি — ট্রানজেকশন আইডি ভুল হলে আবার চেষ্টা করুন' });
+              message: 'আপনার ট্রানজেকশন আইডি ভুল হয়েছে, আবার চেষ্টা করুন' });
           });
         }
         ok(res, { deposit: dep, verify: { state: 'checking' },
@@ -2084,7 +2084,7 @@ function adminDecideDeposit(req, res, id, body) {
           if (v.state === 'mismatch') {
             d.verify_note = 'mismatch';
             return dbPut('/deposits/' + d.id, d).then(function () {
-              ok(res, { deposit: d, message: 'ট্রানজেকশন মেলেনি — ট্রানজেকশন আইডি ভুল হলে আবার চেষ্টা করুন' });
+              ok(res, { deposit: d, message: 'আপনার ট্রানজেকশন আইডি ভুল হয়েছে, আবার চেষ্টা করুন' });
             });
           }
           ok(res, { deposit: d, message: 'যাচাই চলছে — একটু পর আবার চেষ্টা করুন' });
