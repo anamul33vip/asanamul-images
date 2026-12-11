@@ -179,6 +179,8 @@ async function main() {
   var d2 = await req('POST', '/api/deposit', { provider: 'nagad', amount: 50, trxid: 'AV2' + runTag, sender: '01817850826' }, tok);
   var depId2 = d2.body.deposit.id;
   created.deposits.push(depId2);
+  var dRv = await req('POST', '/api/admin/deposits/' + depId2, { action: 'reverify' }, adminTok);
+  check('admin reverify (no hook) -> checking, stays pending', dRv.status === 200 && dRv.body.deposit && dRv.body.deposit.status === 'pending' && dRv.body.message === 'যাচাই চলছে — একটু পর আবার চেষ্টা করুন', JSON.stringify(dRv.body));
   var dr = await req('POST', '/api/admin/deposits/' + depId2, { action: 'reject', note: 'verify test' }, adminTok);
   check('admin reject deposit', dr.status === 200 && dr.body.deposit.status === 'rejected', JSON.stringify(dr.body));
   var me2 = await req('GET', '/api/me', null, tok);

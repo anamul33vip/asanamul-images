@@ -170,12 +170,37 @@ function loadDeposits() {
       html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(provBn(dep.provider)) + ' — ' + fmtTk(dep.amount) + '</div>'
         + '<div class="meta">TrxID: <b>' + esc(dep.trxid) + '</b> &nbsp;•&nbsp; সেন্ডার: <b>' + esc(dep.sender) + '</b><br>' + fmtDate(dep.created_at)
         + (dep.note ? '<br>নোট: ' + esc(dep.note) : '') + '</div></div>'
-        + '<div>' + statusBadge(dep.status) + '</div></div></div>';
+        + '<div>' + statusBadge(dep.status) + '</div></div>'
+        + (dep.status === 'pending' ? '<div class="actions"><button class="btn small" onclick="reverifyDeposit(this, \'' + dep.id + '\')">আবার যাচাই করুন</button><span class="rv-msg" style="font-size:13px;color:#64748b;align-self:center"></span></div>' : '')
+        + '</div>';
     }
     host.innerHTML = html;
   });
 }
 loadDeposits();
+
+/* Re-verify a pending deposit: the payment SMS may have arrived late,
+ * so check the TrxID again instead of waiting for Admin. */
+function reverifyDeposit(btn, id) {
+  btn.disabled = true; btn.textContent = 'যাচাই হচ্ছে...';
+  var msg = btn.parentNode.querySelector('.rv-msg');
+  apiUser('POST', '/api/deposits/reverify', { deposit_id: id }).then(function (d) {
+    if (!d || d.success === false) {
+      btn.disabled = false; btn.textContent = 'আবার যাচাই করুন';
+      if (msg) { msg.textContent = (d && d.msg) ? d.msg : 'যাচাই হয়নি'; }
+      return;
+    }
+    if (d.deposit && d.deposit.status === 'approved') {
+      showMsg(msgEl, (d.msg || 'সফল হয়েছে!'), 'ok');
+      loadDeposits();
+      refreshHeaderAuth();
+      return;
+    }
+    /* still pending: show the result in the row, keep the button */
+    if (msg) { msg.textContent = (d && d.msg) ? d.msg : ''; }
+    btn.disabled = false; btn.textContent = 'আবার যাচাই করুন';
+  });
+}
 
 /* Stepped Add Money (old site): Step 1 = amount + tutorial, Step 2 = method + TrxID. */
 document.getElementById('am-next-btn').onclick = function () {

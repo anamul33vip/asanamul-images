@@ -290,6 +290,46 @@ async function main() {
   check('verify mismatch -> stays pending', dBad.status === 200 && dBad.body.deposit && dBad.body.deposit.status === 'pending' && dBad.body.verify && dBad.body.verify.state === 'checking', JSON.stringify(dBad.body));
   created.deposits.push(dBad.body.deposit.id);
 
+  /* deposit reverify: late SMS -> a pending deposit can be checked
+   * again with one fast call (no polling). Uses a third user so the
+   * main user's exact wallet math below is untouched. */
+  var rg3 = await req('POST', '/api/register', { name: 'Reverify User', phone: '014' + runTag, password: 'test1234' });
+  check('reverify user register ok', rg3.status === 200 && rg3.body.token, JSON.stringify(rg3.body));
+  var tok3 = rg3.body.token;
+  var user3Id = rg3.body.user.id;
+  created.users.push(user3Id);
+  var dRvBad = await req('POST', '/api/deposit', { provider: 'bkash', amount: 40, trxid: 'BADRV' + runTag.slice(0, 5), sender: '01817850826' }, tok3);
+  check('reverify setup: mismatch deposit pending', dRvBad.status === 200 && dRvBad.body.deposit && dRvBad.body.deposit.status === 'pending', JSON.stringify(dRvBad.body));
+  created.deposits.push(dRvBad.body.deposit.id);
+  var rvBad = await req('POST', '/api/deposits/reverify', { deposit_id: dRvBad.body.deposit.id }, tok3);
+  check('reverify mismatch stays pending, clear message', rvBad.status === 200 && rvBad.body.deposit && rvBad.body.deposit.status === 'pending' && rvBad.body.verify && rvBad.body.verify.state === 'mismatch' && rvBad.body.message === 'ট্রানজেকশন মেলেনি — ট্রানজেকশন আইডি ভুল হলে আবার চেষ্টা করুন', JSON.stringify(rvBad.body));
+  var meRv0 = await req('GET', '/api/me', null, tok3);
+  check('reverify mismatch: wallet still 0', meRv0.status === 200 && meRv0.body.user.wallet === 0, JSON.stringify(meRv0.body));
+  var rvOther = await req('POST', '/api/deposits/reverify', { deposit_id: dRvBad.body.deposit.id }, tok);
+  check('reverify another user deposit -> 404', rvOther.status === 404, JSON.stringify(rvOther.body));
+  var rvNoAuth = await req('POST', '/api/deposits/reverify', { deposit_id: dRvBad.body.deposit.id });
+  check('reverify without login -> 401', rvNoAuth.status === 401, JSON.stringify(rvNoAuth.body));
+  var rvNoId = await req('POST', '/api/deposits/reverify', {}, tok3);
+  check('reverify without deposit_id -> 400', rvNoId.status === 400, JSON.stringify(rvNoId.body));
+  /* matched on reverify: SMS arrived late — seed a pending row with a
+   * MATCH trxid directly (submit would auto-approve it at once). */
+  var depRvId = 'dep_rv' + runTag;
+  var putRv = await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/deposits/' + depRvId + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: depRvId, userId: user3Id, provider: 'bkash', amount: 30, trxid: 'MATCHRV' + runTag.slice(0, 2), sender: '01817850826', status: 'pending', created_at: new Date().toISOString() }) });
+  check('reverify setup: pending MATCH row seeded', putRv.ok, 'put status ' + putRv.status);
+  created.deposits.push(depRvId);
+  var rvMatch = await req('POST', '/api/deposits/reverify', { deposit_id: depRvId }, tok3);
+  check('reverify matched -> approved + credited', rvMatch.status === 200 && rvMatch.body.deposit && rvMatch.body.deposit.status === 'approved' && rvMatch.body.verify && rvMatch.body.verify.state === 'matched', JSON.stringify(rvMatch.body));
+  var meRv1 = await req('GET', '/api/me', null, tok3);
+  check('reverify matched: wallet 0+30=30', meRv1.status === 200 && meRv1.body.user.wallet === 30, JSON.stringify(meRv1.body));
+  var rvAgain = await req('POST', '/api/deposits/reverify', { deposit_id: depRvId }, tok3);
+  check('reverify after match -> 400', rvAgain.status === 400, JSON.stringify(rvAgain.body));
+  var meRv2 = await req('GET', '/api/me', null, tok3);
+  check('reverify twice: wallet still 30 (credited once)', meRv2.status === 200 && meRv2.body.user.wallet === 30, JSON.stringify(meRv2.body));
+  var rvNonPending = await req('POST', '/api/deposits/reverify', { deposit_id: depId }, tok);
+  check('reverify approved deposit -> 400', rvNonPending.status === 400, JSON.stringify(rvNonPending.body));
+  /* clean up the third user's phone index (cleanup() only knows the first) */
+  await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/users_by_phone/88014' + runTag + '.json', { method: 'DELETE' }).catch(function () {});
+
   /* UID lookup (stub): real name for a known UID, 404 for unknown */
   var uc1 = await req('POST', '/api/uid-check', { uid: '123456' });
   check('uid-check known UID -> real name', uc1.status === 200 && uc1.body.name === 'Test Player', JSON.stringify(uc1.body));

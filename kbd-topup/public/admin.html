@@ -236,7 +236,8 @@ function loadDeposits(status) {
         + '<div>' + statusBadge(dep.status) + '</div></div>';
       if (dep.status === 'pending') {
         html += '<div class="actions"><button class="btn small" onclick="decideDeposit(\'' + dep.id + '\', \'approve\')">অ্যাপ্রুভ করুন</button>'
-          + '<button class="btn small danger" onclick="decideDeposit(\'' + dep.id + '\', \'reject\')">বাতিল করুন</button></div>';
+          + '<button class="btn small danger" onclick="decideDeposit(\'' + dep.id + '\', \'reject\')">বাতিল করুন</button>'
+          + '<button class="btn small ghost" onclick="reverifyDeposit(\'' + dep.id + '\')">আবার যাচাই করুন</button></div>';
       }
       html += '</div>';
     }
@@ -248,6 +249,13 @@ function decideDeposit(id, action) {
   if (note === null) { return; }
   apiAdmin('POST', '/api/admin/deposits/' + encodeURIComponent(id), { action: action, note: note }).then(function (d) {
     if (!d || d.success === false) { if (!needLoginAgain(d)) { showMsg(msgEl, (d && d.msg) ? d.msg : 'সেভ হয়নি', 'err'); } return; }
+    showMsg(msgEl, (d.msg || 'হয়ে গেছে'), 'ok');
+    loadDeposits('pending');
+  });
+}
+function reverifyDeposit(id) {
+  apiAdmin('POST', '/api/admin/deposits/' + encodeURIComponent(id), { action: 'reverify' }).then(function (d) {
+    if (!d || d.success === false) { if (!needLoginAgain(d)) { showMsg(msgEl, (d && d.msg) ? d.msg : 'যাচাই হয়নি', 'err'); } return; }
     showMsg(msgEl, (d.msg || 'হয়ে গেছে'), 'ok');
     loadDeposits('pending');
   });

@@ -1140,6 +1140,45 @@ function apiMe(req, res) {
     });
   });
 }
+/* Approve a TrxID-matched deposit and credit the wallet exactly once.
+ * Shared by the submit handler, POST /api/deposits/reverify and the
+ * Admin reverify action — one path, so a match can never credit twice
+ * through two callers. Safety, in order:
+ * 1. re-read the deposit: only a still-pending row proceeds (a second
+ *    concurrent reverify, or an Admin decision in between, stops here).
+ * 2. duplicate-TrxID guard (same rule as submit): another APPROVED
+ *    deposit, or a COMPLETED Instant Pay order, with the same provider
+ *    + TrxID means this money is already spent -> no credit.
+ * 3. mark the row approved (dbPut) BEFORE touching the wallet.
+ * 4. second guard, after the row is marked: a deposit transaction for
+ *    this deposit means a concurrent caller already credited -> skip.
+ * Returns {credited:true} | {credited:false, reason}. */
+function creditMatchedDeposit(dep, userId) {
+  return dbGet('/deposits/' + safeKey(dep.id)).then(function (fresh) {
+    if (!fresh || fresh.status !== 'pending') { return { credited: false, reason: 'not_pending' }; }
+    return Promise.all([dbList('/deposits'), dbList('/orders')]).then(function (r) {
+      var trx = String(dep.trxid || '').toUpperCase();
+      var dup = r[0].some(function (d) {
+        return String(d.id) !== String(dep.id) && d.provider === dep.provider
+          && String(d.trxid || '').toUpperCase() === trx && d.status === 'approved';
+      }) || r[1].some(function (x) {
+        return x.pay_method === 'instant-trx' && String(x.pay_provider || '') === dep.provider
+          && String(x.pay_trxid || '').toUpperCase() === trx && x.status === 'completed';
+      });
+      if (dup) { return { credited: false, reason: 'duplicate' }; }
+      dep.status = 'approved'; dep.decided_at = iso(); dep.decided_by = 'auto-verify';
+      return dbPut('/deposits/' + dep.id, dep).then(function () {
+        return dbList('/transactions').then(function (txs) {
+          var already = txs.some(function (t) { return t.type === 'deposit' && String(t.ref || '') === String(dep.id); });
+          if (already) { return { credited: false, reason: 'already_credited' }; }
+          return applyWallet(userId, int(dep.amount, 0), 'deposit', dep.id).then(function () {
+            return { credited: true };
+          });
+        });
+      });
+    });
+  });
+}
 function apiDeposit(req, res, body) {
   return authUser(req).then(function (u) {
     if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
@@ -1169,12 +1208,12 @@ function apiDeposit(req, res, body) {
          * stays pending for Admin review (fallback only). */
         return verifyDeposit(dep).then(function (v) {
           if (v.state === 'matched') {
-            dep.status = 'approved'; dep.decided_at = iso(); dep.decided_by = 'auto-verify';
-            return dbPut('/deposits/' + dep.id, dep).then(function () {
-              return applyWallet(u.id, amount, 'deposit', dep.id).then(function () {
-                ok(res, { deposit: dep, verify: { state: 'matched' },
-                  message: 'সফল হয়েছে! ওয়ালেটে ৳' + amount + ' যোগ হয়েছে' });
-              });
+            return creditMatchedDeposit(dep, u.id).then(function (r) {
+              if (r.reason === 'duplicate') { errJson(res, 400, 'এই TrxID দিয়ে ইতিমধ্যে একটি পেমেন্ট আছে'); return; }
+              if (r.reason === 'not_pending') { errJson(res, 400, 'এই ডিপোজিটটি আর পেন্ডিং নেই'); return; }
+              audit('deposit_auto_verified', u.id, provider + ' ৳' + amount + ' ' + dep.trxid);
+              ok(res, { deposit: dep, verify: { state: 'matched' },
+                message: 'সফল হয়েছে! ওয়ালেটে ৳' + amount + ' যোগ হয়েছে' });
             });
           }
           if (v.state === 'mismatch') { dep.verify_note = 'mismatch'; }
@@ -1196,6 +1235,44 @@ function apiMyDeposits(req, res) {
       ok(res, { deposits: mine });
     });
   });
+}
+/* Re-verify a pending deposit (user tapped 'আবার যাচাই করুন' on
+ * addmoney.html). The submit check runs once: if the payment SMS
+ * reaches Guarantee Pay even a minute late, the deposit stays pending
+ * forever until someone checks again. Runs the same verifyDeposit()
+ * + creditMatchedDeposit() path as submit, so a match credits the
+ * wallet exactly once and can never double-credit. */
+function apiDepositReverify(req, res, body) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    if (u.blocked) { errJson(res, 403, 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে — সাপোর্টে যোগাযোগ করুন'); return; }
+    var id = String(body.deposit_id || body.id || '').trim();
+    if (!id) { errJson(res, 400, 'ডিপোজিট আইডি দিন'); return; }
+    return dbGet('/deposits/' + safeKey(id)).then(function (dep) {
+      if (!dep || String(dep.userId) !== String(u.id)) { errJson(res, 404, 'ডিপোজিট পাওয়া যায়নি'); return null; }
+      if (dep.status !== 'pending') { errJson(res, 400, 'এই ডিপোজিটটি আর পেন্ডিং নেই'); return null; }
+      return verifyDeposit(dep).then(function (v) {
+        if (v.state === 'matched') {
+          return creditMatchedDeposit(dep, u.id).then(function (r) {
+            if (r.reason === 'duplicate') { errJson(res, 400, 'এই TrxID দিয়ে ইতিমধ্যে একটি পেমেন্ট আছে'); return; }
+            if (r.reason === 'not_pending') { errJson(res, 400, 'এই ডিপোজিটটি আর পেন্ডিং নেই'); return; }
+            audit('deposit_reverified', u.id, dep.provider + ' ৳' + dep.amount + ' ' + dep.trxid);
+            ok(res, { deposit: dep, verify: { state: 'matched' },
+              message: 'সফল হয়েছে! ওয়ালেটে ৳' + int(dep.amount, 0) + ' যোগ হয়েছে' });
+          });
+        }
+        if (v.state === 'mismatch') {
+          dep.verify_note = 'mismatch';
+          return dbPut('/deposits/' + dep.id, dep).then(function () {
+            ok(res, { deposit: dep, verify: { state: 'mismatch' },
+              message: 'ট্রানজেকশন মেলেনি — ট্রানজেকশন আইডি ভুল হলে আবার চেষ্টা করুন' });
+          });
+        }
+        ok(res, { deposit: dep, verify: { state: 'checking' },
+          message: 'যাচাই চলছে — একটু পর আবার চেষ্টা করুন' });
+      });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
 }
 function apiOrder(req, res, body) {
   return authUser(req).then(function (u) {
@@ -1994,7 +2071,26 @@ function adminDecideDeposit(req, res, id, body) {
           ok(res, { deposit: d, message: 'ডিপোজিট বাতিল হয়েছে' });
         });
       }
-      errJson(res, 400, 'action: approve / reject দিন');
+      if (action === 'reverify') {
+        return verifyDeposit(d).then(function (v) {
+          if (v.state === 'matched') {
+            return creditMatchedDeposit(d, d.userId).then(function (r) {
+              if (r.reason === 'duplicate') { errJson(res, 400, 'এই TrxID দিয়ে ইতিমধ্যে একটি পেমেন্ট আছে'); return; }
+              if (r.reason === 'not_pending') { errJson(res, 400, 'এই ডিপোজিটটি আর পেন্ডিং নেই'); return; }
+              audit('deposit_reverified', 'master', d.provider + ' ৳' + d.amount + ' ' + d.trxid);
+              ok(res, { deposit: d, message: 'সফল হয়েছে! ওয়ালেটে ৳' + int(d.amount, 0) + ' যোগ হয়েছে' });
+            });
+          }
+          if (v.state === 'mismatch') {
+            d.verify_note = 'mismatch';
+            return dbPut('/deposits/' + d.id, d).then(function () {
+              ok(res, { deposit: d, message: 'ট্রানজেকশন মেলেনি — ট্রানজেকশন আইডি ভুল হলে আবার চেষ্টা করুন' });
+            });
+          }
+          ok(res, { deposit: d, message: 'যাচাই চলছে — একটু পর আবার চেষ্টা করুন' });
+        });
+      }
+      errJson(res, 400, 'action: approve / reject / reverify দিন');
     });
   }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
 }
@@ -2376,6 +2472,7 @@ var server = http.createServer(function (req, res) {
       if (method === 'POST' && pathname === '/api/deposit') { return done(apiDeposit(req, res, body)); }
       if (method === 'GET' && pathname === '/api/deposit/status') { return done(apiDepositStatus(req, res, query)); }
       if (method === 'GET' && pathname === '/api/deposits') { return done(apiMyDeposits(req, res)); }
+      if (method === 'POST' && pathname === '/api/deposits/reverify') { return done(apiDepositReverify(req, res, body)); }
       if (method === 'POST' && pathname === '/api/order') { return done(apiOrder(req, res, body)); }
       if (method === 'GET' && pathname === '/api/orders') { return done(apiMyOrders(req, res)); }
       if (method === 'GET' && pathname === '/api/transactions') { return done(apiMyTransactions(req, res)); }
