@@ -435,6 +435,218 @@ function fetchTimeout(url, opts, ms) {
   return fetch(url, o).then(function (r) { clearTimeout(timer); return r; },
     function (e) { clearTimeout(timer); throw e; });
 }
+
+
+/* ---------- UcBot auto diamond delivery (config-gated, default OFF) ---
+ * Supplier chosen by the user 2026-12-11 (ucbot.net; MYSAIT was
+ * rejected — its TLS certificate is broken). Docs:
+ * https://www.ucbot.net/ucbot-api (read 2026-12-11).
+ * Contract: base https://ucapi.ucbot.net, auth header
+ * `Authorization: <api_key>` (key format ucapi_..., issued by their
+ * admin on Telegram, tied to the buyer's Telegram account).
+ * POST /api/topup {uid, item, qty?, orderid?} — BD UID top-up;
+ * POST /api/indo {uid, item, qty?, orderid?} — Indonesia server.
+ * qty default 1, max 5 (weeklylite max 10). orderid is OUR order id
+ * (custom reference; no idempotency guarantee is documented, so our
+ * own delivered-flag + in-flight lock guard against double calls).
+ * Avg delivery ~3s; bot max timeout 120s. Errors return
+ * {status:"error", message} (invalid key, baki/due limit exceeded =
+ * insufficient wallet+due, stock_out, AutoTopup subscription
+ * inactive/expired, bot offline, rate limit 20/min topup+indo).
+ * Billing: prepaid wallet first, then due up to due_limit.
+ * BD items: UC 20=25d 36=50d 80=115d 160=240d 405=610d 810=1240d
+ * 1625=2530d; subscription 161=Weekly 800=Monthly weeklylite;
+ * shell weeklylite/lite, lvl6-lvl30, all_lvl. Indo items: 5/50/70/
+ * 140/355/720/7290 diamond, weekly, monthly, lvl6-lvl30, bp.
+ * SAFETY: no env key OR Admin toggle off -> attemptAutoDelivery is a
+ * no-op and the manual flow is unchanged. A supplier failure NEVER
+ * completes the order and NEVER refunds: the order stays pending
+ * with delivery_error for Admin (manual complete + retry still
+ * work). Key lives ONLY in env TOPUP_UCBOT_API_KEY (Render env var;
+ * never code/RTDB/chat). */
+var UCBOT_KEY = process.env.TOPUP_UCBOT_API_KEY || '';
+var UCBOT_BASE = String(process.env.TOPUP_UCBOT_BASE_URL || 'https://ucapi.ucbot.net').replace(/\/+$/, '');
+var ucbotInFlight = {};
+/* THE package mapping (one place). Only packs that map CLEANLY to a
+ * UcBot item auto-deliver; everything else returns null and stays
+ * manual exactly as before. Notably NOT mapped: BD 100/355/480/505/
+ * 725/850/1090/1595/1850/2090/3140/4250/5060/10120/20240 diamond
+ * (no single UcBot item; combo orders are not attempted),
+ * Weekly+Monthly combo packs, Special Weekly/Monthly, FF ID LIKE,
+ * social/subscription/book/coin packs. */
+function ucbotPackageFor(order) {
+  var pid = String(order.productId || '');
+  var label = String(order.packLabel || '');
+  var m;
+  if (pid === '30') { /* FF (UID) TOPUP (BD) -> POST /api/topup */
+    var bd = { '25 Diamond💎': '20', '50 Diamond💎': '36',
+      '115 Diamond💎': '80', '240 Diamond💎': '160',
+      '610 Diamond💎': '405', '1240 Diamond💎': '810',
+      '2530 Diamond💎': '1625', 'Weekly 🎫': '161', 'Monthly ⚡': '800' };
+    if (bd[label]) { return { endpoint: '/api/topup', item: bd[label], qty: 1 }; }
+    return null;
+  }
+  if (pid === '41') { /* Weekly & Monthly Top Up -> 161 / 800 xN */
+    if (label === 'Weekly 🎫') { return { endpoint: '/api/topup', item: '161', qty: 1 }; }
+    if (label === 'Monthly ⚡') { return { endpoint: '/api/topup', item: '800', qty: 1 }; }
+    m = label.match(/^Weekly ([2-5])X 🎫$/);
+    if (m) { return { endpoint: '/api/topup', item: '161', qty: int(m[1], 1) }; }
+    m = label.match(/^Monthly ([2-5])X⚡$/);
+    if (m) { return { endpoint: '/api/topup', item: '800', qty: int(m[1], 1) }; }
+    return null; /* combo packs stay manual */
+  }
+  if (pid === '42') { /* Level Up Pack -> shell lvl6..lvl30 */
+    var lv = { '6 Level - (120 Daimond)⚡': 'lvl6',
+      '10 Level - (200 Daimond)⚡': 'lvl10', '15 Level - (200 Daimond)⚡': 'lvl15',
+      '20 Level - (200 Daimond)⚡': 'lvl20', '25 Level - (200 Daimond)⚡': 'lvl25',
+      '30 Level - (350 Daimond)⚡': 'lvl30' };
+    if (lv[label]) { return { endpoint: '/api/topup', item: lv[label], qty: 1 }; }
+    return null;
+  }
+  if (pid === '43') { /* Weekly Lite (UID) -> weeklylite xN (max 10) */
+    if (label === 'Weekly Lite 🎫') { return { endpoint: '/api/topup', item: 'weeklylite', qty: 1 }; }
+    m = label.match(/^Weekly Lite (\d+)X 🎫$/);
+    if (m && int(m[1], 1) <= 10) { return { endpoint: '/api/topup', item: 'weeklylite', qty: int(m[1], 1) }; }
+    return null;
+  }
+  if (pid === '45') { /* FF (UID) TOPUP (INDO) -> POST /api/indo */
+    var indo = { '5 Diamond💎ɪɴᴅᴏ🇮🇩': '5', '50 Diamond💎ɪɴᴅᴏ🇮🇩': '50',
+      '70 Diamond💎ɪɴᴅᴏ🇮🇩': '70', '140 Diamond💎ɪɴᴅᴏ🇮🇩': '140',
+      '355 Diamond💎ɪɴᴅᴏ🇮🇩': '355', '720 Diamond💎ɪɴᴅᴏ🇮🇩': '720',
+      'Weekly 🎫 ɪɴᴅᴏ🇮🇩': 'weekly', 'Monthly ⚡ ɪɴᴅᴏ🇮🇩': 'monthly',
+      '💎 Level Up Packages 6 indo id': 'lvl6',
+      '💎 Level Up Packages 10 indo id': 'lvl10',
+      '💎 Level Up Packages 15 indo': 'lvl15',
+      '💎 Level Up Packages 20 indo': 'lvl20',
+      '💎 Level Up Packages 25 indo id': 'lvl25',
+      '💎 Level Up Packages 30 indo id': 'lvl30' };
+    if (indo[label]) { return { endpoint: '/api/indo', item: indo[label], qty: 1 }; }
+    return null;
+  }
+  return null;
+}
+function orderPlayerId(order) {
+  var fields = isObj(order.fields) ? order.fields : {};
+  var keys = Object.keys(fields);
+  var i;
+  for (i = 0; i < keys.length; i++) {
+    var v = String(fields[keys[i]] || '').trim();
+    if (/^\d{5,}$/.test(v)) { return v; }
+  }
+  return '';
+}
+/* Attempt one auto-delivery for a PENDING paid order. Never rejects.
+ * Returns {state, order} with state one of:
+ *  'off'       no key / toggle off — caller keeps the old flow
+ *  'unmapped'  pack has no clean UcBot item — manual, old flow
+ *  'delivered' supplier success; order marked completed here
+ *              (caller credits completion rewards exactly once)
+ *  'failed'    supplier error; order stays pending + delivery_error
+ *  'already'   already delivered/completed — duplicate guard, no call */
+function attemptAutoDelivery(orderId) {
+  if (!UCBOT_KEY) { return Promise.resolve({ state: 'off', reason: 'no_key' }); }
+  if (ucbotInFlight[orderId]) { return ucbotInFlight[orderId]; }
+  var p = getSettings().then(function (s) {
+    if (String(s.auto_delivery_enabled) !== '1') { return { state: 'off', reason: 'toggle_off' }; }
+    return dbGet('/orders/' + safeKey(orderId)).then(function (o) {
+      if (!o) { return { state: 'failed', reason: 'order_not_found' }; }
+      if (o.delivery_status === 'delivered' && o.status === 'completed') {
+        return { state: 'already', order: o };
+      }
+      if (o.status !== 'pending') { return { state: 'already', order: o }; }
+      if (o.delivery_status === 'delivered') {
+        /* delivered earlier but completion write was lost: finish it,
+         * never call the supplier again */
+        o.status = 'completed'; o.decided_at = o.decided_at || iso();
+        o.decided_by = 'auto-delivery';
+        return dbPut('/orders/' + o.id, o).then(function () {
+          return { state: 'delivered', order: o };
+        });
+      }
+      var map = ucbotPackageFor(o);
+      if (!map) { return { state: 'unmapped', order: o }; }
+      var playerid = orderPlayerId(o);
+      o.delivery_provider = 'ucbot';
+      o.delivery_endpoint = map.endpoint;
+      o.delivery_item = map.item;
+      o.delivery_qty = map.qty;
+      o.delivery_attempts = int(o.delivery_attempts, 0) + 1;
+      o.delivery_last_at = iso();
+      if (!playerid) {
+        o.delivery_status = 'failed';
+        o.delivery_error = 'অর্ডারে সঠিক FF UID পাওয়া যায়নি';
+        return dbPut('/orders/' + o.id, o).then(function () {
+          audit('auto_delivery_failed', 'ucbot', o.id + ' no_uid');
+          return { state: 'failed', order: o };
+        });
+      }
+      return fetchTimeout(UCBOT_BASE + map.endpoint, { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
+          'Authorization': UCBOT_KEY, 'User-Agent': GP_UA },
+        body: JSON.stringify({ uid: playerid, item: map.item,
+          qty: map.qty, orderid: o.id }) }, 60000)
+        .then(function (r) {
+          return r.text().then(function (t) {
+            var j = null;
+            try { j = JSON.parse(t); } catch (e) {}
+            return { status: r.status, body: j };
+          });
+        })
+        .then(function (out) {
+          var j = out.body || {};
+          var st = String(j.status || '').toLowerCase();
+          var success = out.status === 200 && j.success !== false
+            && st !== 'error' && st !== 'failed' && st !== 'processing'
+            && st !== 'pending' && st !== 'queued';
+          if (success) {
+            o.delivery_status = 'delivered';
+            o.delivery_error = '';
+            o.supplier_ref = String(j.orderid || j.order_id || o.id);
+            o.delivery_nickname = String(j.nickname || j.username
+              || j.player_name || j.name || '');
+            o.diamonds_sent = int(j.diamonds_sent || j.diamonds
+              || j.total_diamonds, 0);
+            o.status = 'completed'; o.decided_at = iso();
+            o.decided_by = 'auto-delivery';
+            return dbPut('/orders/' + o.id, o).then(function () {
+              audit('auto_delivery_success', 'ucbot',
+                o.id + ' ' + map.endpoint + ' item ' + map.item
+                + 'x' + map.qty + ' uid ' + playerid);
+              return { state: 'delivered', order: o };
+            });
+          }
+          var errText = j.message
+            || (j.error && (j.error.message || j.error))
+            || (st ? ('status: ' + st) : ('HTTP ' + out.status));
+          o.delivery_status = 'failed';
+          o.delivery_error = String(errText).slice(0, 300);
+          return dbPut('/orders/' + o.id, o).then(function () {
+            audit('auto_delivery_failed', 'ucbot',
+              o.id + ' ' + map.endpoint + ' item ' + map.item
+              + ' ' + o.delivery_error);
+            return { state: 'failed', order: o };
+          });
+        })
+        .catch(function (e) {
+          o.delivery_status = 'failed';
+          o.delivery_error = ('supplier_unreachable: '
+            + (e && e.message ? e.message : 'timeout')
+            + ' (retry-এর আগে UcBot history চেক করুন)').slice(0, 300);
+          return dbPut('/orders/' + o.id, o).then(function () {
+            audit('auto_delivery_failed', 'ucbot', o.id + ' ' + o.delivery_error);
+            return { state: 'failed', order: o };
+          }).catch(function () { return { state: 'failed', order: o }; });
+        });
+    });
+  }).catch(function (e) {
+    return { state: 'failed', reason: 'internal: ' + (e && e.message ? e.message : 'error') };
+  });
+  ucbotInFlight[orderId] = p;
+  p.then(function () { delete ucbotInFlight[orderId]; },
+         function () { delete ucbotInFlight[orderId]; });
+  return p;
+}
+
 var UID_CHECK_URL = process.env.TOPUP_UID_CHECK_URL || 'https://kbdtopup.com/api/checkuid?uid={uid}';
 function lookupPlayerName(uid) {
   var url = UID_CHECK_URL.indexOf('{uid}') !== -1
@@ -483,6 +695,9 @@ var DEFAULT_SETTINGS = {
    * deposits pending for Admin review (fallback only) and NEVER
    * credits on an unverified TrxID. */
   payment_gateway_mode: 'api',
+  /* UcBot auto-delivery toggle (Admin Settings). Default OFF; even
+   * when '1', delivery only runs if env TOPUP_UCBOT_API_KEY is set. */
+  auto_delivery_enabled: '0',
   contact_email: 'khelobangladeshtopup@gmail.com',
   registration_open: true,
   pwa_popup_enabled: '1',
@@ -901,13 +1116,34 @@ function apiPayVerify(req, res, body) {
         return verifyDeposit({ provider: provider, amount: int(o.price, 0),
           trxid: trxid, sender: u.phone || '' }).then(function (v) {
           if (v.state === 'matched') {
-            o.status = 'completed'; o.decided_at = iso(); o.decided_by = 'auto-verify';
             o.verify_status = 'matched';
             return dbPut('/orders/' + o.id, o).then(function () {
               audit('instant_pay_verified', u.id, o.id + ' ' + provider + ' ৳' + o.price + ' ' + trxid);
-              return creditCompletionRewards(o).then(function () {
-                ok(res, { order: o, verified: true, reason: 'matched',
-                  message: 'সফল হয়েছে! পেমেন্ট যাচাই হয়েছে — অর্ডার সম্পন্ন হয়েছে' });
+              /* Payment confirmed -> auto-delivery attempt (no-op when
+               * off / no key / unmapped pack: old flow completes the
+               * order exactly as before). Supplier failure keeps the
+               * order PENDING for Admin; tapping Verify again retries
+               * delivery with the same order id. */
+              return attemptAutoDelivery(o.id).then(function (d) {
+                var ord = d.order || o;
+                if (d.state === 'failed') {
+                  ok(res, { order: ord, verified: true,
+                    reason: 'matched_delivery_pending',
+                    message: 'পেমেন্ট যাচাই হয়েছে — ডেলিভারি এখনো হয়নি, অ্যাডমিন দেখছেন' });
+                  return;
+                }
+                if (ord.status !== 'completed') {
+                  ord.status = 'completed'; ord.decided_at = iso();
+                  ord.decided_by = 'auto-verify';
+                }
+                return dbPut('/orders/' + ord.id, ord).then(function () {
+                  return creditCompletionRewards(ord).then(function () {
+                    ok(res, { order: ord, verified: true, reason: 'matched',
+                      message: d.state === 'delivered'
+                        ? 'সফল হয়েছে! ডায়মন্ড পাঠানো হয়েছে'
+                        : 'সফল হয়েছে! পেমেন্ট যাচাই হয়েছে — অর্ডার সম্পন্ন হয়েছে' });
+                  });
+                });
               });
             });
           }
@@ -1370,18 +1606,33 @@ function apiOrder(req, res, body) {
             fields: fields, status: 'pending', created_at: iso() };
           return dbPut('/orders/' + order.id, order).then(function () {
             audit('order_create', u.id, p.name + ' / ' + packLabel + ' ৳' + price);
-            if (!cp.offer) { ok(res, { order: order, message: 'অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' }); return; }
             /* Mark the spin offer claimed. Fresh user read — applyWallet
              * re-saved the user, so never save the stale copy. */
-            return dbGet('/users/' + safeKey(u.id)).then(function (fu) {
-              if (fu && Array.isArray(fu.spin_history)) {
-                fu.spin_history.forEach(function (e) { if (e.id === offerEntry.id) { e.status = 'claimed'; } });
-                return saveUser(fu);
+            var claim = !cp.offer ? Promise.resolve()
+              : dbGet('/users/' + safeKey(u.id)).then(function (fu) {
+                  if (fu && Array.isArray(fu.spin_history)) {
+                    fu.spin_history.forEach(function (e) { if (e.id === offerEntry.id) { e.status = 'claimed'; } });
+                    return saveUser(fu);
+                  }
+                  return null;
+                }).then(function () {
+                  audit('spin_offer_claimed', u.id, productId + ' / ' + packLabel + ' ৳' + price);
+                });
+            /* Wallet already debited -> auto-delivery attempt (no-op
+             * when off / no key / unmapped: order stays pending for
+             * Admin exactly as before). */
+            return claim.then(function () {
+              return attemptAutoDelivery(order.id);
+            }).then(function (d) {
+              var ord = d.order || order;
+              if (d.state === 'delivered') {
+                return creditCompletionRewards(ord).then(function () {
+                  ok(res, { order: ord, message: 'অর্ডার হয়েছে — ডায়মন্ড অটো পাঠানো হয়েছে' });
+                });
               }
-              return null;
-            }).then(function () {
-              audit('spin_offer_claimed', u.id, productId + ' / ' + packLabel + ' ৳' + price);
-              ok(res, { order: order, message: 'অর্ডার হয়েছে — স্পিন অফার প্রয়োগ হয়েছে, অ্যাডমিন ডেলিভারি করবেন' });
+              ok(res, { order: ord, message: cp.offer
+                ? 'অর্ডার হয়েছে — স্পিন অফার প্রয়োগ হয়েছে, অ্যাডমিন ডেলিভারি করবেন'
+                : 'অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' });
             });
           });
         });
@@ -1668,7 +1919,15 @@ function apiOrdersCoin(req, res, body) {
           fields: fields, status: 'pending', pay_method: 'coins', created_at: iso() };
         return dbPut('/orders/' + order.id, order).then(function () {
           audit('coin_order_create', u.id, p.name + ' / ' + packLabel + ' ' + coinsPrice + ' coins');
-          ok(res, { order: order, message: 'কয়েন অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' });
+          return attemptAutoDelivery(order.id).then(function (d) {
+            var ord = d.order || order;
+            if (d.state === 'delivered') {
+              return creditCompletionRewards(ord).then(function () {
+                ok(res, { order: ord, message: 'কয়েন অর্ডার হয়েছে — ডায়মন্ড অটো পাঠানো হয়েছে' });
+              });
+            }
+            ok(res, { order: ord, message: 'কয়েন অর্ডার হয়েছে — অ্যাডমিন ডেলিভারি করবেন' });
+          });
         });
       });
     });
@@ -2332,9 +2591,34 @@ function adminDecideOrder(req, res, id, body) {
     var action = String(body.action || '');
     return dbGet('/orders/' + safeKey(id)).then(function (o) {
       if (!o) { errJson(res, 404, 'অর্ডার পাওয়া যায়নি'); return null; }
+      if (action === 'retry_delivery') {
+        if (o.status !== 'pending') { errJson(res, 400, 'এই অর্ডার ইতিমধ্যে ' + o.status); return null; }
+        return attemptAutoDelivery(o.id).then(function (d) {
+          var ord = d.order || o;
+          if (d.state === 'delivered') {
+            return creditCompletionRewards(ord).then(function () {
+              ok(res, { order: ord, message: 'অটো ডেলিভারি হয়েছে — ডায়মন্ড পাঠানো হয়েছে' });
+            });
+          }
+          if (d.state === 'off') {
+            errJson(res, 400, 'অটো ডেলিভারি বন্ধ আছে — Settings থেকে চালু করুন ও API key সেট আছে কিনা দেখুন');
+            return;
+          }
+          if (d.state === 'unmapped') {
+            errJson(res, 400, 'এই প্যাক অটো ডেলিভারি হয় না — ম্যানুয়াল ডেলিভারি করুন');
+            return;
+          }
+          if (d.state === 'already') {
+            errJson(res, 400, 'এই অর্ডার ইতিমধ্যে ডেলিভার হয়েছে');
+            return;
+          }
+          ok(res, { order: ord, message: 'অটো ডেলিভারি ব্যর্থ: ' + (ord.delivery_error || 'unknown') });
+        });
+      }
       if (action === 'complete') {
         if (o.status !== 'pending') { errJson(res, 400, 'এই অর্ডার ইতিমধ্যে ' + o.status); return null; }
         o.status = 'completed'; o.decided_at = iso(); o.decided_by = 'master';
+        if (o.delivery_status !== 'delivered') { o.delivery_status = 'manual'; }
         if (body.note) { o.note = String(body.note).slice(0, 300); }
         return dbPut('/orders/' + o.id, o).then(function () {
           audit('order_complete', 'master', o.productName + ' / ' + o.packLabel);
@@ -2421,7 +2705,10 @@ function adminSettings(req, res, body, method) {
   return needAdmin(req, res).then(function (s) {
     if (!s) { return; }
     if (method === 'GET') {
-      return getSettings().then(function (st) { ok(res, { settings: st }); });
+      return getSettings().then(function (st) {
+        st.ucbot_configured = !!UCBOT_KEY; /* computed, never saved */
+        ok(res, { settings: st });
+      });
     }
     var patch = {};
     ['site_name', 'bkash', 'nagad', 'rocket', 'binance_address',
@@ -2441,6 +2728,7 @@ function adminSettings(req, res, body, method) {
       if (!patch.spin_prizes.length) { patch.spin_prizes = [0, 10, 50, 100, 500]; }
     }
     if (body.spin_wheel_enabled !== undefined) { patch.spin_wheel_enabled = String(body.spin_wheel_enabled) === '0' ? '0' : '1'; }
+    if (body.auto_delivery_enabled !== undefined) { patch.auto_delivery_enabled = String(body.auto_delivery_enabled) === '1' ? '1' : '0'; }
     if (body.spin_offers !== undefined) { patch.spin_offers = parseSpinOffers(body.spin_offers); }
     var li;
     for (li = 1; li <= 5; li++) {
@@ -2451,7 +2739,10 @@ function adminSettings(req, res, body, method) {
     if (!Object.keys(patch).length) { errJson(res, 400, 'বদলানোর কিছু নেই'); return; }
     return dbPatch('/settings', patch).then(function () {
       audit('settings_update', 'master', Object.keys(patch).join(','));
-      return getSettings().then(function (st) { ok(res, { settings: st, message: 'সেটিংস সেভ হয়েছে' }); });
+      return getSettings().then(function (st) {
+        st.ucbot_configured = !!UCBOT_KEY;
+        ok(res, { settings: st, message: 'সেটিংস সেভ হয়েছে' });
+      });
     });
   });
 }

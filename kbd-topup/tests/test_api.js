@@ -80,6 +80,10 @@ var GOOG_EMAIL = 'googleonly' + runTag + '@example.com';
 
 /* Stub gateway + UID-lookup server: mimics the original gateway's verify
  * endpoint and UID lookup so the hook is tested for real. */
+/* Mock UcBot supplier: records every call; UIDs in ucbotFailUids get a
+ * Baki-limit error until removed (retry test). No real supplier calls. */
+var ucbotCalls = [];
+var ucbotFailUids = {};
 function startStub() {
   return new Promise(function (resolve) {
     var srv = http.createServer(function (req, res) {
@@ -103,6 +107,16 @@ function startStub() {
           if (String(body.productId) === 'HANGME') { return; /* never respond: stalled upstream */ }
           if (String(body.productId) === '42' && String(body.playerid) === '123456') { out = { ok: true, message: 'eligible' }; }
           else { out = { ok: false, message: 'not found' }; }
+        } else if (u.pathname === '/api/topup' || u.pathname === '/api/indo') {
+          ucbotCalls.push({ path: u.pathname, body: body,
+            auth: req.headers.authorization || '' });
+          if (ucbotFailUids[String(body.uid)]) {
+            res.writeHead(402, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ status: 'error', message: 'Baki limit exceeded' }));
+            return;
+          }
+          out = { status: 'success', nickname: 'Stub Player',
+            diamonds_sent: 25, order_id: 'UCB-' + body.orderid };
         } else { out = { ok: false }; }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(out));
@@ -156,7 +170,9 @@ async function main() {
       TOPUP_ADMIN_USER: ADMIN_USER, TOPUP_ADMIN_PASS: ADMIN_PASS,
       TOPUP_VERIFY_URL: 'http://127.0.0.1:3457/verify',
       TOPUP_UID_CHECK_URL: 'http://127.0.0.1:3457/uid',
-      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3457/levelup' }),
+      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3457/levelup',
+      TOPUP_UCBOT_API_KEY: 'ucapi_testkey',
+      TOPUP_UCBOT_BASE_URL: 'http://127.0.0.1:3457' }),
     stdio: ['ignore', 'pipe', 'pipe']
   });
   serverProc.stdout.on('data', function (d) { process.stdout.write('[srv] ' + d); });
@@ -792,6 +808,114 @@ async function main() {
   var p67 = await req('GET', '/api/product?id=67');
   check('product 67 Meta Blue pack stock out', p67.status === 200 && p67.body.product.packs[0].in_stock === false, JSON.stringify(p67.body));
 
+  /* ===== UcBot auto-delivery (mock supplier on the stub) =====
+   * Toggle lives in live settings: remember + restore the original. */
+  var stAD0 = await req('GET', '/api/admin/settings', null, adminTok);
+  var origAutoDelivery = (stAD0.body && stAD0.body.settings &&
+    String(stAD0.body.settings.auto_delivery_enabled) === '1') ? '1' : '0';
+  check('admin settings exposes ucbot_configured + toggle',
+    stAD0.status === 200 && stAD0.body.settings.ucbot_configured === true &&
+    stAD0.body.settings.auto_delivery_enabled !== undefined, JSON.stringify(stAD0.body));
+  await req('POST', '/api/admin/settings', { auto_delivery_enabled: '1' }, adminTok);
+  var depAD = await req('POST', '/api/deposit', { provider: 'bkash', amount: 500, trxid: 'UCB' + runTag, sender: '01817850826' }, tok);
+  if (depAD.body && depAD.body.deposit) {
+    created.deposits.push(depAD.body.deposit.id);
+    await req('POST', '/api/admin/deposits/' + depAD.body.deposit.id, { action: 'approve' }, adminTok);
+  }
+  var UIDF = { 'এখানে আইডি কোড দিন ।': '123456' };
+  /* wallet success: delivered + completed, correct supplier call */
+  var calls0 = ucbotCalls.length;
+  var oAD = await req('POST', '/api/order', { product_id: '30', pack_label: '25 Diamond💎', fields: UIDF }, tok);
+  check('auto-delivery wallet success -> delivered+completed',
+    oAD.status === 200 && oAD.body.order && oAD.body.order.status === 'completed' &&
+    oAD.body.order.delivery_status === 'delivered' &&
+    oAD.body.order.decided_by === 'auto-delivery' &&
+    oAD.body.order.delivery_nickname === 'Stub Player', JSON.stringify(oAD.body));
+  if (oAD.body && oAD.body.order) { created.orders.push(oAD.body.order.id); }
+  var callAD = ucbotCalls[calls0];
+  check('supplier call shape (item 20, orderid, auth header)',
+    ucbotCalls.length === calls0 + 1 && callAD && callAD.path === '/api/topup' &&
+    String(callAD.body.item) === '20' && String(callAD.body.uid) === '123456' &&
+    callAD.body.orderid === (oAD.body.order && oAD.body.order.id) &&
+    callAD.auth === 'ucapi_testkey', JSON.stringify(callAD));
+  /* duplicate guard: retry on completed delivered order -> no new call */
+  var retryDone = await req('POST', '/api/admin/orders/' + oAD.body.order.id, { action: 'retry_delivery' }, adminTok);
+  check('duplicate guard: retry on delivered order, no new call',
+    retryDone.status === 400 && ucbotCalls.length === calls0 + 1, JSON.stringify(retryDone.body));
+  /* unmapped pack (100 diamond, no single item) -> pending, no call */
+  var oUM = await req('POST', '/api/order', { product_id: '30', pack_label: '100 Diamond💎', fields: UIDF }, tok);
+  check('unmapped pack -> pending, no supplier call',
+    oUM.status === 200 && oUM.body.order.status === 'pending' &&
+    ucbotCalls.length === calls0 + 1, JSON.stringify(oUM.body));
+  if (oUM.body && oUM.body.order) {
+    created.orders.push(oUM.body.order.id);
+    var retryUM = await req('POST', '/api/admin/orders/' + oUM.body.order.id, { action: 'retry_delivery' }, adminTok);
+    check('retry unmapped -> 400 manual only', retryUM.status === 400 && ucbotCalls.length === calls0 + 1, JSON.stringify(retryUM.body));
+    await req('POST', '/api/admin/orders/' + oUM.body.order.id, { action: 'reject' }, adminTok);
+  }
+  /* supplier failure -> pending + delivery_error; admin retry succeeds */
+  ucbotFailUids['777777'] = true;
+  var oFail = await req('POST', '/api/order', { product_id: '30', pack_label: '50 Diamond💎',
+    fields: { 'এখানে আইডি কোড দিন ।': '777777' } }, tok);
+  check('supplier failure -> pending + delivery_error',
+    oFail.status === 200 && oFail.body.order.status === 'pending' &&
+    oFail.body.order.delivery_status === 'failed' &&
+    String(oFail.body.order.delivery_error || '').indexOf('Baki') !== -1, JSON.stringify(oFail.body));
+  if (oFail.body && oFail.body.order) {
+    created.orders.push(oFail.body.order.id);
+    delete ucbotFailUids['777777'];
+    var callsF = ucbotCalls.length;
+    var retryOk = await req('POST', '/api/admin/orders/' + oFail.body.order.id, { action: 'retry_delivery' }, adminTok);
+    check('admin retry after failure -> delivered+completed, same orderid',
+      retryOk.status === 200 && retryOk.body.order.status === 'completed' &&
+      retryOk.body.order.delivery_status === 'delivered' &&
+      ucbotCalls.length === callsF + 1 &&
+      ucbotCalls[callsF].body.orderid === oFail.body.order.id &&
+      String(ucbotCalls[callsF].body.item) === '36', JSON.stringify(retryOk.body));
+  }
+  /* instant-pay matched -> auto-delivered */
+  var ipAD = await req('POST', '/api/pay/instant', { product_id: '30', pack_label: '115 Diamond💎', fields: UIDF }, tok);
+  if (ipAD.body && ipAD.body.order) { created.orders.push(ipAD.body.order.id); }
+  var vfAD = await req('POST', '/api/pay/verify', { order_id: ipAD.body.order.id, provider: 'nagad', trxid: 'MATCHAD' + runTag.slice(0, 5) }, tok);
+  check('instant-pay matched -> auto-delivered',
+    vfAD.status === 200 && vfAD.body.verified === true &&
+    vfAD.body.order.status === 'completed' &&
+    vfAD.body.order.delivery_status === 'delivered' &&
+    String(ucbotCalls[ucbotCalls.length - 1].body.item) === '80', JSON.stringify(vfAD.body));
+  /* instant-pay matched but supplier fails -> pending; Verify retries */
+  ucbotFailUids['888888'] = true;
+  var ipF = await req('POST', '/api/pay/instant', { product_id: '30', pack_label: '25 Diamond💎',
+    fields: { 'এখানে আইডি কোড দিন ।': '888888' } }, tok);
+  if (ipF.body && ipF.body.order) { created.orders.push(ipF.body.order.id); }
+  var trxF = 'MATCHF' + runTag.slice(0, 6);
+  var vfF = await req('POST', '/api/pay/verify', { order_id: ipF.body.order.id, provider: 'nagad', trxid: trxF }, tok);
+  check('instant matched + supplier fail -> verified, delivery pending',
+    vfF.status === 200 && vfF.body.verified === true &&
+    vfF.body.reason === 'matched_delivery_pending' &&
+    vfF.body.order.status === 'pending' &&
+    vfF.body.order.delivery_status === 'failed', JSON.stringify(vfF.body));
+  delete ucbotFailUids['888888'];
+  var vfF2 = await req('POST', '/api/pay/verify', { order_id: ipF.body.order.id, provider: 'nagad', trxid: trxF }, tok);
+  check('Verify again retries delivery -> delivered+completed',
+    vfF2.status === 200 && vfF2.body.verified === true &&
+    vfF2.body.order.status === 'completed' &&
+    vfF2.body.order.delivery_status === 'delivered', JSON.stringify(vfF2.body));
+  /* toggle off -> pending, no call */
+  await req('POST', '/api/admin/settings', { auto_delivery_enabled: '0' }, adminTok);
+  var callsOff = ucbotCalls.length;
+  var oOff = await req('POST', '/api/order', { product_id: '30', pack_label: '25 Diamond💎', fields: UIDF }, tok);
+  check('toggle off -> pending, no supplier call',
+    oOff.status === 200 && oOff.body.order.status === 'pending' &&
+    ucbotCalls.length === callsOff, JSON.stringify(oOff.body));
+  if (oOff.body && oOff.body.order) {
+    created.orders.push(oOff.body.order.id);
+    var mcOff = await req('POST', '/api/admin/orders/' + oOff.body.order.id, { action: 'complete' }, adminTok);
+    check('manual complete still works, marked manual',
+      mcOff.status === 200 && mcOff.body.order.status === 'completed' &&
+      mcOff.body.order.delivery_status === 'manual', JSON.stringify(mcOff.body));
+  }
+  await req('POST', '/api/admin/settings', { auto_delivery_enabled: origAutoDelivery }, adminTok);
+
   /* verify WITHOUT the hook (no TOPUP_VERIFY_URL env): a second server
    * instance proves Verify answers verify_not_configured and the order
    * stays pending for Admin review — never a fake match. */
@@ -801,7 +925,8 @@ async function main() {
     env: Object.assign({}, process.env, { PORT: String(PORT2),
       TOPUP_ADMIN_USER: ADMIN_USER, TOPUP_ADMIN_PASS: ADMIN_PASS,
       TOPUP_UID_CHECK_URL: 'http://127.0.0.1:3457/uid',
-      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3457/levelup' }),
+      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3457/levelup',
+      TOPUP_UCBOT_API_KEY: '', TOPUP_UCBOT_BASE_URL: 'http://127.0.0.1:3457' }),
     stdio: ['ignore', 'pipe', 'pipe']
   });
   server2.stdout.on('data', function (d) { process.stdout.write('[srv2] ' + d); });
@@ -847,6 +972,23 @@ async function main() {
     check('verify without hook -> verify_not_configured', false, 'instant order create failed on no-hook server');
     check('order still pending without hook', false, 'instant order create failed on no-hook server');
   }
+  /* no-key server: toggle ON but no API key -> wallet order stays
+   * pending and the mock supplier is never called */
+  var callsBeforeNK = ucbotCalls.length;
+  await req('POST', '/api/admin/settings', { auto_delivery_enabled: '1' }, adminTok);
+  var depNK = await req2('POST', '/api/deposit', { provider: 'bkash', amount: 100, trxid: 'NK' + runTag, sender: '01817850826' }, tok2);
+  if (depNK.body && depNK.body.deposit) {
+    created.deposits.push(depNK.body.deposit.id);
+    var al2 = await req2('POST', '/api/admin/login', { user: ADMIN_USER, pass: ADMIN_PASS });
+    await req2('POST', '/api/admin/deposits/' + depNK.body.deposit.id, { action: 'approve' }, al2.body && al2.body.token);
+  }
+  var oNK = await req2('POST', '/api/order', { product_id: '30', pack_label: '25 Diamond💎', fields: { 'এখানে আইডি কোড দিন ।': '123456' } }, tok2);
+  check('no-key server: wallet order pending, no supplier call',
+    oNK.status === 200 && oNK.body.order && oNK.body.order.status === 'pending' &&
+    !oNK.body.order.delivery_status && ucbotCalls.length === callsBeforeNK,
+    JSON.stringify(oNK.body) + ' calls=' + ucbotCalls.length);
+  if (oNK.body && oNK.body.order) { created.orders.push(oNK.body.order.id); }
+  await req('POST', '/api/admin/settings', { auto_delivery_enabled: origAutoDelivery }, adminTok);
   server2.kill();
   await wait(300);
 

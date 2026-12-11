@@ -195,15 +195,26 @@ function loadOrders(status) {
       html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(o.productName) + ' — ' + esc(o.packLabel) + '</div>'
         + '<div class="meta">' + fieldsTxt + 'অর্ডার: ' + esc(o.id) + ' • ইউজার: ' + esc(o.userId) + '<br>' + fmtDate(o.created_at)
         + (o.pay_method === 'instant-trx' ? '<br>⚡ ইনস্ট্যান্ট পে' + (o.pay_provider ? ' • ' + esc(o.pay_provider) : '') + (o.pay_trxid ? ' • TrxID: ' + esc(o.pay_trxid) : '') + (o.verify_status ? ' • যাচাই: ' + esc(o.verify_status) : '') : '')
+        + (o.delivery_status === 'delivered' ? '<br>🤖 অটো ডেলিভারি হয়েছে (UcBot)' + (o.delivery_nickname ? ' • ' + esc(o.delivery_nickname) : '') + (o.diamonds_sent ? ' • ' + o.diamonds_sent + '💎' : '') : '')
+        + (o.delivery_status === 'failed' ? '<br>⚠️ অটো ডেলিভারি ব্যর্থ: ' + esc(o.delivery_error || '') : '')
+        + (o.delivery_status === 'manual' ? '<br>✋ ম্যানুয়াল ডেলিভারি' : '')
         + (o.note ? '<br>নোট: ' + esc(o.note) : '') + '</div></div>'
         + '<div style="text-align:right"><div style="font-weight:800;color:#f56b01">' + fmtTk(o.price) + '</div><div style="margin-top:6px">' + statusBadge(o.status) + '</div></div></div>';
       if (o.status === 'pending') {
         html += '<div class="actions"><button class="btn small" onclick="decideOrder(\'' + o.id + '\', \'complete\')">ডেলিভার করুন</button>'
+          + (o.delivery_status === 'failed' ? '<button class="btn small ghost" onclick="retryDelivery(\'' + o.id + '\')">অটো ডেলিভারি আবার চেষ্টা</button>' : '')
           + '<button class="btn small danger" onclick="decideOrder(\'' + o.id + '\', \'reject\')">বাতিল + রিফান্ড</button></div>';
       }
       html += '</div>';
     }
     tabBody.innerHTML = html;
+  });
+}
+function retryDelivery(id) {
+  apiAdmin('POST', '/api/admin/orders/' + encodeURIComponent(id), { action: 'retry_delivery' }).then(function (d) {
+    if (!d || d.success === false) { if (!needLoginAgain(d)) { showMsg(msgEl, (d && d.msg) ? d.msg : 'ডেলিভারি হয়নি', 'err'); } return; }
+    showMsg(msgEl, (d.msg || 'হয়ে গেছে'), 'ok');
+    loadOrders('pending');
   });
 }
 function decideOrder(id, action) {
@@ -721,6 +732,9 @@ function loadSettings() {
       + '<div class="field"><label>স্থায়ী নোটিশ</label><textarea id="st-notice" rows="3">' + esc(s.notice || '') + '</textarea></div>'
       + '<div class="check-row"><input type="checkbox" id="st-reg"' + (s.registration_open !== false ? ' checked' : '') + '><label for="st-reg">রেজিস্ট্রেশন খোলা (নতুন ইউজার জয়েন করতে পারবে)</label></div>'
       + '<div class="check-row"><input type="checkbox" id="st-pwa"' + (String(s.pwa_popup_enabled) !== '0' ? ' checked' : '') + '><label for="st-pwa">অ্যাপ ইনস্টল পপআপ দেখান</label></div>'
+      + '<h3 class="font-primary" style="margin-top:16px">অটো ডায়মন্ড ডেলিভারি (UcBot)</h3>'
+      + '<p style="color:#64748b;font-size:13px">API key: <b>' + (s.ucbot_configured ? 'সেট করা আছে ✅' : 'সেট করা নেই — অটো ডেলিভারি বন্ধ থাকবে') + '</b></p>'
+      + '<div class="check-row"><input type="checkbox" id="st-autodelivery"' + (String(s.auto_delivery_enabled) === '1' ? ' checked' : '') + '><label for="st-autodelivery">অটো ডেলিভারি চালু (পেমেন্ট হলেই ডায়মন্ড অটো যাবে)</label></div>'
       + '<h3 class="font-primary" style="margin-top:16px">কয়েন ও স্পিন</h3>'
       + '<div class="field"><label>ডেইলি ক্লেইম কয়েন</label><input type="number" id="st-daily" value="' + (s.dailyclame || 50) + '"></div>'
       + '<div class="field"><label>সর্বনিম্ন রিডিম কয়েন</label><input type="number" id="st-minredeem" value="' + (s.min_redeem || 5000) + '"></div>'
@@ -758,6 +772,7 @@ function saveSettings() {
     notice: document.getElementById('st-notice').value,
     registration_open: document.getElementById('st-reg').checked,
     pwa_popup_enabled: document.getElementById('st-pwa').checked ? '1' : '0',
+    auto_delivery_enabled: document.getElementById('st-autodelivery').checked ? '1' : '0',
     dailyclame: parseInt(document.getElementById('st-daily').value, 10) || 50,
     min_redeem: parseInt(document.getElementById('st-minredeem').value, 10) || 5000,
     referral_bonus_coins: parseInt(document.getElementById('st-refbonus').value, 10) || 500,

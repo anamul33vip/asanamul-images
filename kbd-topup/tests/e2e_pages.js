@@ -105,7 +105,8 @@ async function main() {
       TOPUP_ADMIN_USER: ADMIN_USER, TOPUP_ADMIN_PASS: ADMIN_PASS,
       TOPUP_VERIFY_URL: 'http://127.0.0.1:3458/verify',
       TOPUP_UID_CHECK_URL: 'http://127.0.0.1:3458/uid',
-      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3458/levelup' }),
+      TOPUP_LEVELUP_URL: 'http://127.0.0.1:3458/levelup',
+      TOPUP_UCBOT_API_KEY: '' }),
     stdio: ['ignore', 'pipe', 'pipe']
   });
   serverProc.stdout.on('data', function (d) { process.stdout.write('[srv] ' + d); });
@@ -237,6 +238,7 @@ async function main() {
   var admHtml = await req('GET', '/admin.html');
   check('admin.html: spin settings UI', admHtml.status === 200 && admHtml.text.indexOf('spin_wheel_enabled') !== -1 && admHtml.text.indexOf('spin_offers') !== -1 && admHtml.text.indexOf('স্পিন হুইল') !== -1, 'got ' + admHtml.status);
   check('admin.html: video tasks tab + approve/reject', admHtml.status === 200 && admHtml.text.indexOf('videotasks') !== -1 && admHtml.text.indexOf('/api/admin/video-tasks') !== -1 && admHtml.text.indexOf('ভিডিও টাস্ক') !== -1, 'got ' + admHtml.status);
+  check('admin.html: auto-delivery toggle + retry UI', admHtml.status === 200 && admHtml.text.indexOf('auto_delivery_enabled') !== -1 && admHtml.text.indexOf('retryDelivery') !== -1 && admHtml.text.indexOf('অটো ডায়মন্ড ডেলিভারি') !== -1, 'got ' + admHtml.status);
 
   /* --- journey: register -> login -> browse -> product -> uid -> add money -> order -> admin --- */
   var al = await req('POST', '/api/admin/login', { user: ADMIN_USER, pass: ADMIN_PASS });

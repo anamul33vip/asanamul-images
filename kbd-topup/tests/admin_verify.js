@@ -87,7 +87,8 @@ function cleanup() {
 async function main() {
   serverProc = child.spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: Object.assign({}, process.env, { PORT: String(PORT),
-      TOPUP_ADMIN_USER: ADMIN_USER, TOPUP_ADMIN_PASS: ADMIN_PASS }),
+      TOPUP_ADMIN_USER: ADMIN_USER, TOPUP_ADMIN_PASS: ADMIN_PASS,
+      TOPUP_UCBOT_API_KEY: '' }),
     stdio: 'ignore'
   });
   for (var i = 0; i < 30; i++) {
@@ -128,6 +129,9 @@ async function main() {
   /* --- settings: read originals, change payment numbers + bank + site name, restore --- */
   var sGet = await req('GET', '/api/admin/settings', null, adminTok);
   check('admin settings GET', sGet.status === 200 && sGet.body.settings && sGet.body.settings.bkash === '01817850826', JSON.stringify(sGet.body).slice(0, 200));
+  check('admin settings: auto-delivery toggle present, ucbot not configured (no key)',
+    sGet.body.settings.auto_delivery_enabled !== undefined &&
+    sGet.body.settings.ucbot_configured === false, JSON.stringify(sGet.body).slice(0, 300));
   var orig = sGet.body.settings;
   var sSet = await req('POST', '/api/admin/settings', { bkash: '01999999999', nagad: '01999999998', rocket: '01999999997',
     bank_name: 'Test Bank', bank_account: '1234567890', bank_holder: 'Test Holder', site_name: 'KBD TopUp TEST',
