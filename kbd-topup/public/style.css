@@ -3,7 +3,7 @@
  * brand orange #f56b01, navy #101c49, shadcn primary #00008B.
  * Headings: Bree Serif. Body: Work Sans / Inter. Radius 0.5rem. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
 body {
   font-family: 'Work Sans', Inter, system-ui, sans-serif;
   background: #f1f5f9;
@@ -255,12 +255,14 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .footer-links a:hover { color: #f56b01; }
 .footer-support { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: .375rem; padding: 12px; margin-top: 12px; color: rgba(255,255,255,.78); }
 .footer-support:hover { background: rgba(245,107,1,.18); border-color: rgba(245,107,1,.56); text-decoration: none; }
-.footer-support .ficon { display: flex; align-items: center; justify-content: center; flex: 0 0 48px; width: 48px; height: 48px; background: rgba(255,255,255,.08); border-radius: 8px; font-size: 22px; }
+.footer-support .ficon { display: flex; align-items: center; justify-content: center; flex: 0 0 48px; width: 48px; height: 48px; background: rgba(255,255,255,.08); border-radius: 8px; font-size: 22px; color: #dfdfdf; }
+.footer-support .ficon svg { width: 26px; height: 26px; display: block; }
 .footer-support .fcopy { border-left: 1px solid rgba(255,255,255,.18); margin-left: 8px; padding-left: 8px; }
 .footer-support .fcopy p { color: rgba(255,255,255,.58); font-size: 12px; margin-bottom: 2px; }
 .footer-support .fcopy .number { color: #fff; display: block; font-size: 14px; }
 .social-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .social-icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.13); border-radius: 8px; color: #fff; font-size: 20px; }
+.social-icon svg { width: 24px; height: 24px; display: block; }
 .social-icon:hover { background: #f56b01; border-color: #f56b01; text-decoration: none; }
 .footer-bottom { border-top: 1px solid rgba(255,255,255,.1); background: #0a1233; padding: 14px 0 90px; text-align: center; }
 @media (min-width: 768px) { .footer-bottom { padding-bottom: 14px; } }
@@ -371,18 +373,20 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .step-head { display: flex; align-items: center; gap: 12px; font-size: 17px; color: #020617; font-weight: 800; }
 .step-num { flex-shrink: 0; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9999px; background: linear-gradient(135deg, #f5901f, #ee7203); color: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 4px 12px rgba(245,144,31,.35); }
 /* Chat buttons under the homepage banner (video f_001). */
-.chat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
-.chat-btn { display: flex; align-items: center; gap: 8px; border-radius: .75rem; padding: 10px 12px; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(15,23,42,.15); }
+.chat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.chat-btn { display: flex; align-items: center; gap: 8px; border-radius: .75rem; padding: 10px 12px; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(15,23,42,.15); min-width: 0; }
 .chat-btn:hover { text-decoration: none; filter: brightness(1.07); }
-.chat-btn small { display: block; font-size: 11px; font-weight: 500; opacity: .9; }
-.chat-btn b { display: block; font-size: 15px; line-height: 1.2; }
+.chat-btn > span:last-child { min-width: 0; overflow: hidden; }
+.chat-btn small { display: block; font-size: 11px; font-weight: 500; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-btn b { display: block; font-size: 15px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) { .chat-btn { padding: 8px; gap: 6px; } .chat-btn .cb-ico { width: 26px; height: 26px; } .chat-btn .cb-ico svg { height: 16px; width: 16px; } .chat-btn b { font-size: 13px; } .chat-btn small { font-size: 10px; } }
 .chat-btn .cb-ico { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9999px; background: #fff; color: #25d366; }
 .chat-btn .cb-ico svg { display: block; height: 20px; width: 20px; }
 .chat-wa .cb-ico { color: #25d366; }
 .chat-tg .cb-ico { color: #229ed9; }
 .chat-ms .cb-ico { color: #a855f7; }
 .chat-wa { background: #25d366; }
-.chat-tg { background: #29a9eb; }
+.chat-tg { background: #229ed9; }
 .chat-ms { background: linear-gradient(135deg, #0084ff, #a855f7); }
 /* "কিভাবে অর্ডার করবেন ?" green link card after the packs (video f_005). */
 .howto-link { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-top: 1px solid #e2e8f0; color: #16a34a; font-weight: 700; font-size: 16px; }

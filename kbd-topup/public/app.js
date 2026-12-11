@@ -387,9 +387,9 @@ function renderFooter() {
     html += '<div class="footer-panel"><div class="footer-title">Stay Connected</div>';
     html += '<p class="footer-copy">কোন সমস্যায় পড়লে হোয়াটসঅ্যাপ এ যোগাযোগ করবেন। তাহলে দ্রুত সমাধান পেয়ে যাবেন।</p>';
     html += '<div class="social-list">';
-    html += '<a class="social-icon" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="WhatsApp">✆</a>';
-    html += '<a class="social-icon" href="' + esc(tg) + '" target="_blank" rel="noopener" aria-label="Telegram">✈</a>';
-    html += '<a class="social-icon" href="https://youtube.com/@khelobangladesh_live" target="_blank" rel="noopener" aria-label="YouTube">▶</a>';
+    html += '<a class="social-icon" href="https://t.me/khelobangladesh_live" target="_blank" rel="noopener" aria-label="Facebook">' + FOOT_SVG_FACEBOOK + '</a>';
+    html += '<a class="social-icon" href="https://youtube.com/@khelobangladesh_live" target="_blank" rel="noopener" aria-label="YouTube">' + FOOT_SVG_YOUTUBE + '</a>';
+    html += '<a class="social-icon" href="mailto:khelobangladeshtopup@gmail.com" target="_blank" rel="noopener" aria-label="Email">' + FOOT_SVG_MAIL + '</a>';
     html += '</div></div>';
     html += '<div class="footer-panel"><div class="footer-title">Our Mobile App</div>';
     html += '<p class="footer-copy">KBD TopUp অ্যাপটি হোম স্ক্রিনে ইনস্টল করুন — দ্রুত টপ-আপ, নোটিফিকেশন ও অফার।</p>';
@@ -397,8 +397,8 @@ function renderFooter() {
     html += '<div style="margin-top:10px"><button class="btn" type="button" onclick="installApp()">অ্যাপ ইনস্টল করুন</button></div>';
     html += '</div>';
     html += '<div class="footer-panel"><div class="footer-title">Support Center</div>';
-    html += '<a class="footer-support" href="' + esc(wa) + '" target="_blank" rel="noopener"><div class="ficon">✆</div><div class="fcopy"><p>' + esc(hours) + '</p><span class="number">হোয়াটসঅ্যাপ সাপোর্ট</span></div></a>';
-    html += '<a class="footer-support" href="' + esc(tg) + '" target="_blank" rel="noopener"><div class="ficon">✈</div><div class="fcopy"><p>' + esc(hours) + '</p><span class="number">টেলিগ্রামে সাপোর্ট</span></div></a>';
+    html += '<a class="footer-support" href="' + esc(wa) + '" target="_blank" rel="noopener"><div class="ficon">' + FAB_SVG_WHATSAPP + '</div><div class="fcopy"><p>' + esc(hours) + '</p><span class="number">হোয়াটসঅ্যাপ সাপোর্ট</span></div></a>';
+    html += '<a class="footer-support" href="' + esc(tg) + '" target="_blank" rel="noopener"><div class="ficon">' + FAB_SVG_TELEGRAM + '</div><div class="fcopy"><p>' + esc(hours) + '</p><span class="number">টেলিগ্রামে সাপোর্ট</span></div></a>';
     html += '</div>';
     html += '</div>';
     html += '<div class="footer-panel"><div class="footer-title">গুরুত্বপূর্ণ লিংক</div>';
@@ -458,6 +458,13 @@ var FAB_SVG_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 var FAB_SVG_MESSENGER = '<svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 16C65.1 16 16 62.2 16 124.6c0 32.7 13.4 61.1 35.3 80.8V240l32.3-17.7c9.1 2.5 18.8 3.8 28.9 3.8 62.9 0 112-46.2 112-108.6S190.9 16 128 16Zm12.1 146.2-28.5-30.4-55.6 30.4 61.1-64.9 29.2 30.4 54.8-30.4-61 64.9Z"></path></svg>';
 var FAB_SVG_WHATSAPP = '<svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"></path></svg>';
 var FAB_SVG_TELEGRAM = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.287 5.906c-.778.324-2.334.994-4.666 2.01-.378.15-.577.298-.595.442-.03.243.275.339.69.47l.175.055c.408.133.958.288 1.243.294.26.006.549-.1.868-.32 2.179-1.471 3.304-2.214 3.374-2.23.05-.012.12-.026.166.016.047.041.042.12.037.141-.03.129-1.227 1.241-1.846 1.817-.193.18-.33.307-.358.336a8.154 8.154 0 0 1-.188.186c-.38.366-.664.64.015 1.088.327.216.589.393.85.571.284.194.568.387.936.629.093.06.183.125.27.187.331.236.63.448.997.414.214-.02.435-.22.547-.82.265-1.417.786-4.486.906-5.751a1.426 1.426 0 0 0-.013-.315.337.337 0 0 0-.114-.217.526.526 0 0 0-.31-.093c-.3.005-.763.166-2.984 1.09z"></path></svg>';
+/* Footer "Stay Connected" icons — the OLD site's own Lucide line SVGs (24x24,
+ * stroke currentColor, white on dark), copied from its live footer. The old
+ * list is exactly: Facebook glyph -> t.me/khelobangladesh_live, YouTube glyph
+ * -> youtube.com/@khelobangladesh_live, Email glyph -> the contact email. */
+var FOOT_SVG_FACEBOOK = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>';
+var FOOT_SVG_YOUTUBE = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>';
+var FOOT_SVG_MAIL = '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>';
 function renderSupportFab() {
   if (document.getElementById('support-fab')) { return; }
   api('GET', '/api/settings').then(function (d) {
