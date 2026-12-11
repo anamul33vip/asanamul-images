@@ -336,12 +336,45 @@ function applyWallet(userId, delta, type, ref) {
   });
 }
 
-/* Deposit auto-verify hook: POSTs {provider, amount, trxid, sender} to
- * the gateway verify endpoint (TOPUP_VERIFY_URL) and expects
- * {matched:true/false}. No URL configured -> {state:'checking'}: the
- * deposit stays pending for Admin review (fallback only) and is NEVER
- * credited on an unverified TrxID. Never credits on a guess. */
+/* Deposit auto-verify hook.
+ * Gateway = Guarantee Pay (chosen by the user 2026-12-11; companion app
+ * on his phone captures payment SMS). Key in env TOPUP_GUARANTEEPAY_KEY
+ * (Render env var; NEVER in code). Verify = POST /api/mark-sms-used
+ * {trx_id, sender_key} with header MHS-GUARANTEEPAY-API-KEY.
+ * Docs: https://payment.yamin.bd/docs/api/sms-sync.html
+ * Verified live 2026-12-11: fake TrxID -> HTTP 404 SMS_NOT_FOUND.
+ * - {status:true} -> matched. An already-used SMS returns success
+ *   again, so re-verifying the same TrxID stays matched (idempotent).
+ * - 404 SMS_NOT_FOUND -> mismatch (TrxID not in captured SMS).
+ * - Any other error / timeout -> checking (stays pending for Admin
+ *   review; never credits, never claims mismatch on provider error).
+ * LIMIT: mark-sms-used returns no amount, so the server CANNOT check
+ * the paid amount matches the order/deposit amount. It proves money
+ * with this TrxID arrived at his number, not how much. Admin should
+ * spot-check big orders against Guarantee Pay SMS data.
+ * Fallback: a generic TOPUP_VERIFY_URL hook ({matched:true/false}) is
+ * still honoured when the key is unset. Nothing configured ->
+ * {state:'checking'}: pending for Admin review, NEVER credited on an
+ * unverified TrxID. Never credits on a guess.
+ * Cloudflare blocks the default Node fetch UA (error 1010), so the
+ * request carries a browser User-Agent. */
+var GP_KEY = process.env.TOPUP_GUARANTEEPAY_KEY || '';
+var GP_MARK_URL = 'https://payment.yamin.bd/api/mark-sms-used';
+var GP_SENDER_KEY = { bkash: 'bkash', nagad: 'nagad', rocket: 'rocket' };
+var GP_UA = 'Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 function verifyDeposit(dep) {
+  if (GP_KEY) {
+    var senderKey = GP_SENDER_KEY[String(dep.provider || '').toLowerCase()] || String(dep.provider || '').toLowerCase();
+    return fetchTimeout(GP_MARK_URL, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'MHS-GUARANTEEPAY-API-KEY': GP_KEY, 'User-Agent': GP_UA },
+      body: JSON.stringify({ trx_id: String(dep.trxid || '').toUpperCase(), sender_key: senderKey }) })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+      .then(function (out) {
+        if (out.status === 200 && out.body && out.body.status === true) { return { state: 'matched' }; }
+        if (out.status === 404 && out.body && out.body.error && out.body.error.code === 'SMS_NOT_FOUND') { return { state: 'mismatch', note: 'sms_not_found' }; }
+        return { state: 'checking' };
+      }).catch(function () { return { state: 'checking' }; });
+  }
   if (!VERIFY_URL) { return Promise.resolve({ state: 'checking' }); }
   return fetch(VERIFY_URL, { method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -416,12 +449,13 @@ var DEFAULT_SETTINGS = {
    * site's system — direct bKash/Nagad/Rocket gateway in API mode
    * (live settings blob: payment_gateway_mode "api") + TrxID submit
    * with AUTOMATIC check ("মিলে গেলে সাথে সাথে ওয়ালেটে" — if it
-   * matches, the wallet is credited instantly). NO Nexus, NO SMS
-   * matching, NO manual approval as the normal path. The gateway's
-   * identity is being identified from the live site's public JS
-   * chunks; until its verify endpoint is known, verifyDeposit() below
-   * leaves deposits pending for Admin review (fallback only) and
-   * NEVER credits on an unverified TrxID. */
+   * matches, the wallet is credited instantly). NO Nexus, NO manual
+   * approval as the normal path. Gateway = Guarantee Pay (his choice
+   * 2026-12-11): its companion app on his phone captures payment SMS
+   * and verifyDeposit() checks the TrxID via /api/mark-sms-used.
+   * Until TOPUP_GUARANTEEPAY_KEY is set, verifyDeposit() leaves
+   * deposits pending for Admin review (fallback only) and NEVER
+   * credits on an unverified TrxID. */
   payment_gateway_mode: 'api',
   contact_email: 'khelobangladeshtopup@gmail.com',
   registration_open: true,
@@ -775,7 +809,9 @@ function apiPayOrder(req, res, q) {
   });
 }
 /* TrxID Verify for an Instant Pay order (the Verify button on /pay.html).
- * The ONLY verify backend is verifyDeposit() -> TOPUP_VERIFY_URL.
+ * The ONLY verify backend is verifyDeposit() -> Guarantee Pay
+ * mark-sms-used when TOPUP_GUARANTEEPAY_KEY is set, else the generic
+ * TOPUP_VERIFY_URL hook.
  * - Hook UNSET -> {verified:false, reason:'verify_not_configured'} and
  *   the order stays pending for Admin review. Never fakes a match.
  * - Hook says matched -> order completed (decided_by 'auto-verify').
@@ -817,7 +853,7 @@ function apiPayVerify(req, res, body) {
         o.pay_trxid = trxid;
         o.verify_attempts = int(o.verify_attempts, 0) + 1;
         o.verify_last = iso();
-        if (!VERIFY_URL) {
+        if (!VERIFY_URL && !GP_KEY) {
           o.verify_status = 'not_configured';
           return dbPut('/orders/' + o.id, o).then(function () {
             audit('instant_verify_not_configured', u.id, o.id + ' ' + provider + ' ' + trxid);
