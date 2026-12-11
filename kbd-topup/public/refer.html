@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>রেফার করুন — KBD TopUp</title>
+<title>রেফার করে আয় করুন — KBD TopUp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,14 +15,69 @@
 <body>
 <header class="site" id="site-header"></header>
 <main class="container">
-  <h1 class="page-title font-primary">বন্ধুদের রেফার করুন</h1>
-  <p class="page-sub">আপনার লিংক দিয়ে কেউ জয়েন করে প্রথম অর্ডার সম্পন্ন করলে আপনি রেফারেল বোনাস কয়েন পাবেন।</p>
   <div class="msg" id="msg"></div>
-  <div class="card" id="refer-box"><p class="page-sub">লোড হচ্ছে...</p></div>
-  <div class="card" style="margin-top:16px">
-    <h3 class="font-primary">রেফারেল বোনাস</h3>
-    <p style="margin-top:8px">রেফার করা বন্ধুর প্রথম অর্ডার সম্পন্ন হলে আপনি <b id="ref-bonus">৫০০ কয়েন</b> বোনাস পাবেন।</p>
-    <p>কয়েন রিডিমের সর্বনিম্ন পরিমাণ: <b>৫,০০০ কয়েন</b> (১০০ কয়েন = ৳১)।</p>
+
+  <div class="card" style="margin-bottom:14px">
+    <h1 class="font-primary" style="font-size:20px" data-i18n="rf_title">রেফার করে আয় করুন</h1>
+    <p class="page-sub" id="rate-line">৫০০ কয়েন = ১ TK</p>
+    <p class="page-sub" id="min-line">সর্বনিম্ন রিডিম ৫০০০ কয়েন</p>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary">কয়েন রিডিম</h3>
+    <p id="coin-value-line" class="page-sub">লোড হচ্ছে...</p>
+    <div class="msg" id="redeem-msg"></div>
+    <div class="field">
+      <label for="redeem-coins">কত কয়েন রিডিম করবেন</label>
+      <input type="number" id="redeem-coins" placeholder="যেমন 5000">
+    </div>
+    <button class="btn" id="redeem-btn" type="button" data-i18n="rf_redeem">এখনই রিডিম করুন</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary" data-i18n="rf_daily">দৈনিক ক্লেইম</h3>
+    <p class="page-sub">প্রতিদিন +৫০ কয়েন — <span id="daily-state">আজকের ক্লেইম এখনো নেওয়া হয়নি</span></p>
+    <div class="msg" id="daily-msg"></div>
+    <button class="btn gold" id="daily-btn" type="button" data-i18n="rf_claim">ক্লেইম</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary" data-i18n="rf_invite">বন্ধু ও ব্যবসা আমন্ত্রণ করুন</h3>
+    <p class="page-sub" data-i18n="rf_link">আপনার রেফারেল লিংক</p>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="text" id="ref-link" readonly value="" style="flex:1">
+      <button class="btn small" id="copy-link-btn" type="button" data-i18n="rf_copy">কপি</button>
+    </div>
+    <p class="page-sub" style="margin-top:12px;text-align:center" data-i18n="rf_or">অথবা</p>
+    <div class="share-row" id="share-row"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary" data-i18n="rf_video">৫০০০ কয়েন পান — ভিডিও লিংক আপলোড করুন</h3>
+    <div class="rules-list" id="video-rules">
+      <p>১. আমাদের ওয়েবসাইট সম্পর্কে একটি ভিডিও বানান</p>
+      <p>২. ভিডিওতে সবকিছু ব্যাখ্যা করুন</p>
+      <p>৩. ভিডিওতে আপনাকে কথা বলতেই হবে</p>
+      <p>৪. কিভাবে টপ আপ করবেন তা দেখান</p>
+      <p>৫. ভিডিওর কমেন্ট বক্সে আপনার রেফারেল লিংক দিন</p>
+    </div>
+    <div class="field">
+      <label for="video-url">ভিডিও লিংক</label>
+      <input type="url" id="video-url" placeholder="https://youtu.be/...">
+    </div>
+    <div class="msg" id="video-msg"></div>
+    <button class="btn" id="video-btn" type="button" data-i18n="rf_upload">Upload</button>
+    <div id="video-tasks" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary" data-i18n="rf_hist">সাম্প্রতিক রেফারেল আয়</h3>
+    <div id="coin-history"><p class="page-sub">লোড হচ্ছে...</p></div>
+    <div class="pager" id="coin-pager" style="display:none">
+      <button class="btn small ghost" id="hist-prev" type="button">Previous</button>
+      <span id="hist-page-label"></span>
+      <button class="btn small ghost" id="hist-next" type="button">Next</button>
+    </div>
   </div>
 </main>
 <footer class="site-footer" id="site-footer"></footer>
@@ -31,28 +86,183 @@
 <script>
 initPage('profile');
 if (!requireLogin('refer.html')) { /* redirected */ }
-apiUser('GET', '/api/me').then(function (d) {
-  if (!d || d.success === false || !d.user) {
-    showMsg(document.getElementById('msg'), 'লগইন করুন', 'err');
-    return;
+var msgEl = document.getElementById('msg');
+var ME_CACHE = null;
+var SETTINGS_CACHE = { rate: 500, min: 5000 };
+var HIST_PAGE = 1;
+
+function coinTypeLabel(tp) {
+  if (tp === 'daily_claim') { return 'DailyClaim'; }
+  if (tp === 'spin') { return 'Spin'; }
+  if (tp === 'referral') { return 'Referral'; }
+  if (tp === 'video_reward') { return 'Video Reward'; }
+  if (tp === 'redeem') { return 'Redeem'; }
+  return String(tp || '');
+}
+function renderRefer() {
+  if (!ME_CACHE) { return; }
+  var u = ME_CACHE.user;
+  var coins = u.coins || 0;
+  var rate = SETTINGS_CACHE.rate;
+  var min = SETTINGS_CACHE.min;
+  document.getElementById('rate-line').textContent = rate + ' কয়েন = ১ TK';
+  document.getElementById('min-line').textContent = 'সর্বনিম্ন রিডিম ' + min + ' কয়েন';
+  document.getElementById('coin-value-line').textContent = 'আপনার ওয়ালেট ' + coins + ' কয়েন = ' + (Math.floor(coins / rate * 10) / 10) + ' TK';
+  var link = ME_CACHE.referral_link || '';
+  var abs = link ? (window.location.origin + link) : '';
+  document.getElementById('ref-link').value = abs;
+  renderShare(abs);
+}
+function renderShare(abs) {
+  var host = document.getElementById('share-row');
+  if (!host) { return; }
+  var text = 'KBD TopUp — ফ্রি ফায়ার ডায়মন্ড টপ আপ করুন! ' + abs;
+  var enc = encodeURIComponent(abs);
+  var encText = encodeURIComponent(text);
+  host.innerHTML = ''
+    + '<a class="share-btn share-fb" href="https://www.facebook.com/sharer/sharer.php?u=' + enc + '" target="_blank" rel="noopener" aria-label="Facebook">' + FOOT_SVG_FACEBOOK + '</a>'
+    + '<a class="share-btn share-wa" href="https://wa.me/?text=' + encText + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + FAB_SVG_WHATSAPP + '</a>'
+    + '<a class="share-btn share-gmail" href="mailto:?subject=' + encodeURIComponent('KBD TopUp') + '&body=' + encText + '" aria-label="Gmail">' + FOOT_SVG_MAIL + '</a>'
+    + '<button class="share-btn share-msgr" type="button" id="share-msgr-btn" aria-label="Messenger">' + FAB_SVG_MESSENGER + '</button>'
+    + '<button class="share-btn share-imo" type="button" id="share-imo-btn" aria-label="imo"><span style="font-weight:800;font-size:15px">imo</span></button>';
+  var msgrBtn = document.getElementById('share-msgr-btn');
+  if (msgrBtn) {
+    msgrBtn.onclick = function () {
+      if (navigator.share) {
+        navigator.share({ title: 'KBD TopUp', text: text, url: abs }).catch(function () {});
+      } else { copyText(abs); }
+    };
   }
-  var link = window.location.origin + '/?ref=' + encodeURIComponent(d.user.id);
-  document.getElementById('refer-box').innerHTML = '<p><b>আপনার রেফারেল লিংক:</b></p>'
-    + '<p style="word-break:break-all;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.5rem;padding:10px">' + esc(link) + '</p>'
-    + '<button class="btn" id="copy-ref">লিংক কপি করুন</button>';
-  document.getElementById('copy-ref').onclick = function () {
-    var done = function () { toast('লিংক কপি হয়েছে'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(done, done);
-    } else { done(); }
-  };
-});
-api('GET', '/api/settings').then(function (d) {
-  var s = (d && d.settings) || {};
-  if (s.referral_bonus_coins !== undefined) {
-    document.getElementById('ref-bonus').textContent = s.referral_bonus_coins + ' কয়েন';
-  }
-});
+  var imoBtn = document.getElementById('share-imo-btn');
+  if (imoBtn) { imoBtn.onclick = function () { copyText(abs); }; }
+}
+function copyText(txt) {
+  var done = function () { toast(t('rf_copied')); };
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt, done); }); }
+  else { fallbackCopy(txt, done); }
+}
+function fallbackCopy(text, done) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  done();
+}
+function loadHistory(page) {
+  HIST_PAGE = page || 1;
+  apiUser('GET', '/api/coin-history?page=' + HIST_PAGE + '&per=10').then(function (d) {
+    var host = document.getElementById('coin-history');
+    var pager = document.getElementById('coin-pager');
+    if (!d || d.success === false) { host.innerHTML = '<div class="empty">ইতিহাস লোড করা যায়নি</div>'; pager.style.display = 'none'; return; }
+    var list = d.logs || [];
+    if (!list.length) {
+      host.innerHTML = '<div class="empty">এখনো কোনো কয়েন আয় হয়নি — ডেইলি ক্লেইম দিয়ে শুরু করুন!</div>';
+      pager.style.display = 'none';
+      return;
+    }
+    var html = '<table class="hist-table"><thead><tr><th>তারিখ</th><th>উৎস</th><th>কয়েন</th></tr></thead><tbody>';
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var e = list[i];
+      var amt = parseInt(e.amount, 10) || 0;
+      html += '<tr><td>' + esc(fmtDate(e.created_at)) + '</td><td>' + esc(coinTypeLabel(e.type)) + '</td><td style="font-weight:700;color:' + (amt >= 0 ? '#15803d' : '#b91c1c') + '">' + (amt >= 0 ? '+' : '') + amt + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    host.innerHTML = html;
+    document.getElementById('hist-page-label').textContent = 'Page ' + d.page + ' of ' + d.pages;
+    pager.style.display = (d.pages > 1) ? 'flex' : 'none';
+    document.getElementById('hist-prev').disabled = d.page <= 1;
+    document.getElementById('hist-next').disabled = d.page >= d.pages;
+  });
+}
+function loadVideoTasks() {
+  apiUser('GET', '/api/video-task/mine').then(function (d) {
+    var host = document.getElementById('video-tasks');
+    if (!d || d.success === false || !d.tasks || !d.tasks.length) { host.innerHTML = ''; return; }
+    var html = '<h4 style="margin-bottom:8px">আমার জমা দেওয়া ভিডিও</h4>';
+    var i;
+    for (i = 0; i < d.tasks.length; i++) {
+      var task = d.tasks[i];
+      var st = task.status === 'approved' ? 'অ্যাপ্রুভড ✓' : (task.status === 'rejected' ? 'বাতিল' : 'রিভিউতে আছে');
+      html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(task.video_url) + '</div>'
+        + '<div class="meta">' + esc(fmtDate(task.created_at)) + ' • ' + st + (task.note ? ' • ' + esc(task.note) : '') + '</div></div></div></div>';
+    }
+    host.innerHTML = html;
+  });
+}
+function loadRefer() {
+  apiUser('GET', '/api/me').then(function (d) {
+    if (!d || d.success === false || !d.user) {
+      showMsg(msgEl, 'লগইন করুন', 'err');
+      setTimeout(function () { window.location.href = 'login.html?next=refer.html'; }, 800);
+      return;
+    }
+    ME_CACHE = d;
+    renderRefer();
+  });
+  api('GET', '/api/settings').then(function (s) {
+    if (s && s.settings) {
+      if (s.settings.coin_redeem_rate) { SETTINGS_CACHE.rate = s.settings.coin_redeem_rate; }
+      if (s.settings.min_redeem) { SETTINGS_CACHE.min = s.settings.min_redeem; }
+      renderRefer();
+    }
+  });
+  loadHistory(1);
+  loadVideoTasks();
+}
+window.onLangChange = function () { renderRefer(); };
+loadRefer();
+
+var redeemMsgEl = document.getElementById('redeem-msg');
+document.getElementById('redeem-btn').onclick = function () {
+  hideMsg(redeemMsgEl);
+  var coins = parseInt(document.getElementById('redeem-coins').value, 10);
+  var bal = ME_CACHE && ME_CACHE.user ? (ME_CACHE.user.coins || 0) : 0;
+  if (isNaN(coins) || coins < SETTINGS_CACHE.min || coins > bal) { showMsg(redeemMsgEl, 'You have not enough coin to redeem', 'err'); return; }
+  apiUser('POST', '/api/coins/redeem', { coins: coins }).then(function (d) {
+    if (!d || d.success === false) {
+      var m = (d && d.msg) ? d.msg : 'রিডিম করা যায়নি';
+      if (m === 'কয়েন কম আছে') { m = 'You have not enough coin to redeem'; }
+      showMsg(redeemMsgEl, m, 'err'); return;
+    }
+    showMsg(redeemMsgEl, (d.msg || 'রিডিম হয়েছে!'), 'ok');
+    loadRefer();
+  });
+};
+var dailyMsgEl = document.getElementById('daily-msg');
+document.getElementById('daily-btn').onclick = function () {
+  hideMsg(dailyMsgEl);
+  apiUser('POST', '/api/daily-claim', {}).then(function (d) {
+    if (!d || d.success === false) { showMsg(dailyMsgEl, (d && d.msg) ? d.msg : 'ক্লেইম করা যায়নি', 'err'); return; }
+    showMsg(dailyMsgEl, (d.msg || 'কয়েন পেয়েছেন!'), 'ok');
+    document.getElementById('daily-state').textContent = 'আজকের ক্লেইম নেওয়া হয়েছে';
+    loadRefer();
+  });
+};
+document.getElementById('copy-link-btn').onclick = function () {
+  var v = document.getElementById('ref-link').value;
+  if (!v) { return; }
+  copyText(v);
+};
+var videoMsgEl = document.getElementById('video-msg');
+document.getElementById('video-btn').onclick = function () {
+  hideMsg(videoMsgEl);
+  var url = document.getElementById('video-url').value.replace(/^\s+|\s+$/g, '');
+  if (!url) { showMsg(videoMsgEl, 'ভিডিও লিংক দিন', 'err'); return; }
+  var btn = document.getElementById('video-btn');
+  btn.disabled = true;
+  apiUser('POST', '/api/video-task/submit', { video_url: url }).then(function (d) {
+    btn.disabled = false;
+    if (!d || d.success === false) { showMsg(videoMsgEl, (d && d.msg) ? d.msg : 'জমা দেওয়া যায়নি', 'err'); return; }
+    showMsg(videoMsgEl, (d.msg || 'ভিডিও জমা হয়েছে'), 'ok');
+    document.getElementById('video-url').value = '';
+    loadVideoTasks();
+  });
+};
+document.getElementById('hist-prev').onclick = function () { if (HIST_PAGE > 1) { loadHistory(HIST_PAGE - 1); } };
+document.getElementById('hist-next').onclick = function () { loadHistory(HIST_PAGE + 1); };
 </script>
 </body>
 </html>

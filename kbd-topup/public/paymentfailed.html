@@ -16,9 +16,9 @@
 <header class="site" id="site-header"></header>
 <main class="container">
   <div class="card" style="max-width:560px;margin:40px auto;text-align:center;padding:32px 20px">
-    <h1 class="font-primary" style="font-size:24px;color:#b91c1c">পেমেন্ট সফল হয়নি</h1>
-    <p class="page-sub" style="margin-top:10px">দুঃখিত, আপনার পেমেন্ট সফল হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</p>
-    <a class="btn" href="index.html" style="margin-top:16px">হোমে ফিরে যান</a>
+    <h1 class="font-primary" id="pf-title" style="font-size:24px;color:#b91c1c">পেমেন্ট সফল হয়নি</h1>
+    <p class="page-sub" id="pf-sub" style="margin-top:10px">দুঃখিত, আপনার পেমেন্ট সফল হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</p>
+    <a class="btn" id="pf-back" href="index.html" style="margin-top:16px">হোমে ফিরে যান</a>
   </div>
 </main>
 <footer class="site-footer" id="site-footer"></footer>
@@ -26,6 +26,13 @@
 <script src="app.js"></script>
 <script>
 initPage('home');
+/* The original's cancel page (gateway ✕): "পেমেন্ট বাতিল — আপনি এই
+ * পেমেন্টটি বাতিল করেছেন।" + "ওয়েবসাইটে ফিরে যান". */
+if (queryParam('cancelled') === '1') {
+  document.getElementById('pf-title').textContent = 'পেমেন্ট বাতিল';
+  document.getElementById('pf-sub').textContent = 'আপনি এই পেমেন্টটি বাতিল করেছেন।';
+  document.getElementById('pf-back').textContent = 'ওয়েবসাইটে ফিরে যান';
+}
 </script>
 </body>
 </html>

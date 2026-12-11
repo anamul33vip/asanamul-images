@@ -24,28 +24,32 @@
   <div class="profile-stats" id="profile-stats" style="margin-bottom:14px"></div>
 
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-    <a class="btn small ghost" href="shop-orders.html">শপ অর্ডার</a>
-    <a class="btn small ghost" href="address.html">আমার ঠিকানা</a>
-    <button class="btn small danger" id="logout-btn">লগআউট</button>
+    <a class="btn small ghost" href="shop-orders.html" data-i18n="ac_shop">শপ অর্ডার</a>
+    <a class="btn small ghost" href="address.html" data-i18n="ac_addr">আমার ঠিকানা</a>
+    <button class="btn small danger" id="logout-btn" data-i18n="ac_logout">লগআউট</button>
   </div>
 
   <div class="card" style="margin-bottom:14px">
-    <h3 class="font-primary">সাপোর্ট পিন</h3>
-    <p class="page-sub">ইনভাইট বা সাপোর্টের জন্য আপনার রেফারেল কোড শেয়ার করুন।</p>
+    <h3 class="font-primary" data-i18n="ac_pin">সাপোর্ট পিন</h3>
+    <p class="page-sub" data-i18n="ac_pin_sub">ইনভাইট বা সাপোর্টের জন্য আপনার রেফারেল কোড শেয়ার করুন।</p>
     <div class="pin-box"><div class="pin-val" id="support-pin">—</div><button class="pin-copy" id="pin-copy-btn" type="button" aria-label="কপি করুন">⧉</button></div>
   </div>
 
   <div class="profile-tabs" style="margin-bottom:14px">
-    <a href="orders.html">অর্ডার</a>
-    <a href="addmoney.html">অ্যাড মানি</a>
-    <a href="refer.html">রেফারেল</a>
-    <a href="account.html#spin-history">স্পিন হিস্টোরি</a>
-    <a href="account.html" class="active">প্রোফাইল</a>
+    <a href="orders.html" data-i18n="ac_tab_orders">অর্ডার</a>
+    <a href="addmoney.html" data-i18n="ac_tab_addmoney">অ্যাড মানি</a>
+    <a href="refer.html" data-i18n="ac_tab_refer">রেফারেল</a>
+    <a href="account.html#spin-history" data-i18n="ac_tab_spin">স্পিন হিস্টোরি</a>
+    <a href="account.html" class="active" data-i18n="ac_tab_profile">প্রোফাইল</a>
   </div>
 
-  <div class="bonus-banner" style="margin-bottom:12px">
+  <div class="bonus-banner" id="levels" style="margin-bottom:12px">
     <h2>My Bonus &amp; Level</h2>
     <span class="cur-pill">♛ CURRENT LEVEL <span id="cur-level-name">Bronze</span></span>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <h3 class="font-primary" data-i18n="ac_progress">Progress to Next Level</h3>
+    <div class="level-progress" id="level-progress"></div>
   </div>
   <div class="level-cards" id="level-cards" style="margin-bottom:14px"></div>
 
@@ -76,45 +80,52 @@
   <div class="section" id="lb-monthly"></div>
 
   <div class="card" style="margin-bottom:14px">
-    <h3 class="font-primary">টেলিগ্রাম কানেক্ট</h3>
-    <p class="page-sub">অর্ডার আপডেট ও অফার পেতে আমাদের টেলিগ্রাম চ্যানেলে যুক্ত হোন।</p>
-    <a class="btn" id="tg-connect-btn" href="https://t.me/khelobangladesh_live" target="_blank" rel="noopener">টেলিগ্রামে যুক্ত হোন</a>
+    <h3 class="font-primary" data-i18n="ac_tg">Telegram Account</h3>
+    <p class="page-sub" data-i18n="ac_tg_sub">Link your Telegram account to use the same wallet from our Telegram bot.</p>
+    <p class="page-sub" id="tg-status"></p>
+    <div class="field">
+      <label for="tg-username">Telegram ইউজারনেম (@ ছাড়া)</label>
+      <input type="text" id="tg-username" placeholder="যেমন: enamul123" maxlength="32">
+    </div>
+    <button class="btn small" id="tg-save-btn" type="button" data-i18n="ac_tg_save">সংরক্ষণ করুন</button>
+    <div class="msg" id="tg-msg"></div>
+    <p class="page-sub" style="margin-top:8px">Telegram bot এখনো চালু হয়নি — ইউজারনেম সংরক্ষণ করলে সাপোর্ট আপনাকে চিনতে পারবে। চ্যানেলে যুক্ত হতে চাইলে <a href="https://t.me/khelobangladesh_live" target="_blank" rel="noopener">এখানে ক্লিক করুন</a>।</p>
   </div>
 
   <div class="two-col">
 
     <div class="card">
-      <h3 class="font-primary">কয়েন</h3>
+      <h3 class="font-primary" data-i18n="ac_coins_h">কয়েন</h3>
       <div id="coins-box"><p class="page-sub">লোড হচ্ছে...</p></div>
       <div class="msg" id="coin-msg"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button class="btn small gold" id="daily-btn">ডেইলি ক্লেইম (+৫০)</button>
+        <button class="btn small gold" id="daily-btn" data-i18n="ac_daily">ডেইলি ক্লেইম (+৫০)</button>
         <button class="btn small" id="spin-btn">🎡 লাকি স্পিন</button>
       </div>
       <div class="field" style="margin-top:14px">
-        <label for="redeem-coins">কয়েন রিডিম (কমপক্ষে ৫,০০০ কয়েন — ১০০ কয়েন = ৳১)</label>
+        <label for="redeem-coins" id="redeem-label">কয়েন রিডিম (কমপক্ষে ৫,০০০ কয়েন — ৫০০ কয়েন = ৳১)</label>
         <input type="number" id="redeem-coins" placeholder="যেমন 5000">
       </div>
-      <button class="btn small" id="redeem-btn">রিডিম করুন</button>
+      <button class="btn small" id="redeem-btn" data-i18n="ac_redeem">রিডিম করুন</button>
     </div>
 
     <div class="card">
-      <h3 class="font-primary">পাসওয়ার্ড বদলান</h3>
+      <h3 class="font-primary" data-i18n="ac_pw">পাসওয়ার্ড বদলান</h3>
       <div class="msg" id="pw-msg"></div>
       <div class="field">
-        <label for="old-pw">আগের পাসওয়ার্ড</label>
+        <label for="old-pw" data-i18n="ac_old_pw">আগের পাসওয়ার্ড</label>
         <input type="password" id="old-pw">
       </div>
       <div class="field">
-        <label for="new-pw">নতুন পাসওয়ার্ড</label>
+        <label for="new-pw" data-i18n="ac_new_pw">নতুন পাসওয়ার্ড</label>
         <input type="password" id="new-pw" placeholder="কমপক্ষে ৪ অক্ষর">
       </div>
-      <button class="btn block" id="pw-btn">পাসওয়ার্ড বদলান</button>
+      <button class="btn block" id="pw-btn" data-i18n="ac_pw">পাসওয়ার্ড বদলান</button>
     </div>
   </div>
 
   <section class="section">
-    <h2 class="section-title">ওয়ালেট লেনদেন</h2>
+    <h2 class="section-title" data-i18n="ac_tx">ওয়ালেট লেনদেন</h2>
     <div id="tx-list"><p class="page-sub">লোড হচ্ছে...</p></div>
   </section>
 </main>
@@ -137,6 +148,86 @@ function txLabel(t) {
   if (t === 'shop_order') { return 'শপ অর্ডার'; }
   return String(t || '');
 }
+var ME_CACHE = null;
+/* Coin rules come from /api/settings live — never hard-code the rate. */
+var COIN_SETTINGS = { rate: 500, min: 5000 };
+function renderProfileData(d) {
+  var u = d.user;
+  /* Old site: Bronze is the starting level — shown even at ৳0. */
+  var curLevel = (d.level && d.level.name) || 'Bronze';
+  document.getElementById('profile-box').innerHTML = '<h2 style="font-size:22px;color:#020617"><span id="prof-name">' + esc(u.name) + '</span> <button class="btn small ghost" id="name-edit-btn" type="button" aria-label="নাম বদলান">✎</button></h2>'
+    + '<div id="name-edit-row" style="display:none;margin-top:8px"><input type="text" id="name-input" value="' + esc(u.name) + '" maxlength="60"></div>'
+    + (u.email ? '<p class="page-sub">' + esc(u.email) + '</p>' : '')
+    + '<span class="level-pill">♛ ' + esc(curLevel) + '</span>'
+    + '<p class="page-sub" style="margin-top:8px">' + esc(t('ac_role')) + ': ' + esc(t('ac_user')) + '</p>'
+    + (u.created_at ? '<p class="page-sub">' + esc(t('ac_joined')) + ': ' + esc(fmtDate(u.created_at)) + '</p>' : '')
+    + '<div style="margin-top:10px"><button class="btn small" id="profile-save-btn" type="button">' + esc(t('ac_save')) + '</button></div>';
+  var editBtn = document.getElementById('name-edit-btn');
+  var editRow = document.getElementById('name-edit-row');
+  if (editBtn && editRow) {
+    editBtn.onclick = function () {
+      var show = editRow.style.display === 'none';
+      editRow.style.display = show ? 'block' : 'none';
+      if (show) { var inp = document.getElementById('name-input'); if (inp) { inp.focus(); } }
+    };
+  }
+  var saveBtn = document.getElementById('profile-save-btn');
+  if (saveBtn) {
+    saveBtn.onclick = function () {
+      var inp = document.getElementById('name-input');
+      var newName = inp ? inp.value.replace(/^\s+|\s+$/g, '') : '';
+      if (!newName || newName.length < 2) { showMsg(msgEl, 'নাম কমপক্ষে ২ অক্ষরের হতে হবে', 'err'); return; }
+      saveBtn.disabled = true;
+      apiUser('POST', '/api/profile/update', { name: newName }).then(function (r) {
+        saveBtn.disabled = false;
+        if (!r || r.success === false) { showMsg(msgEl, (r && r.msg) ? r.msg : 'সংরক্ষণ করা যায়নি', 'err'); return; }
+        showMsg(msgEl, (r.msg || 'প্রোফাইল সংরক্ষণ হয়েছে'), 'ok');
+        loadProfile();
+      });
+    };
+  }
+  document.getElementById('profile-stats').innerHTML =
+    '<div class="profile-stat"><div class="ps-label">' + esc(t('ac_wallet')) + '</div><div class="ps-val blue">TK ' + (u.wallet || 0) + '</div></div>'
+    + '<div class="profile-stat"><div class="ps-label">' + esc(t('ac_income')) + '</div><div class="ps-val">TK ' + (d.income_balance || 0) + '</div></div>'
+    + '<div class="profile-stat"><div class="ps-label">' + esc(t('ac_orders')) + '</div><div class="ps-val">' + (d.orders || 0) + '</div></div>'
+    + '<div class="profile-stat"><div class="ps-label">' + esc(t('ac_coins')) + '</div><div class="ps-val">' + (u.coins || 0) + '</div></div>';
+  document.getElementById('support-pin').textContent = d.support_pin || '—';
+  document.getElementById('cur-level-name').textContent = curLevel;
+  var levels = d.levels || [];
+  var html = '';
+  var i;
+  for (i = 0; i < levels.length; i++) {
+    var lv = levels[i];
+    var cur = (d.level && String(lv.name) === String(d.level.name)) || (!d.level && i === 0);
+    html += '<div class="level-card' + (cur ? ' current' : '') + '"><div class="lv-ico">♛</div>'
+      + '<div class="lv-num">Lv.' + (i + 1) + '</div>'
+      + '<div class="lv-amt">' + fmtTk(lv.amount) + '</div>'
+      + '<div class="lv-name">' + esc(lv.name) + '</div>'
+      + '<div class="lv-bonus">+' + lv.bonus + '%</div></div>';
+  }
+  document.getElementById('level-cards').innerHTML = html;
+  /* Progress to Next Level (original's account page): spend so far vs
+   * the next level's threshold, as a % bar. */
+  var spend = d.lifetime_spend || 0;
+  var next = null;
+  for (i = 0; i < levels.length; i++) { if (levels[i].amount > spend) { next = levels[i]; break; } }
+  var pct = 0, progTxt = '';
+  if (next) { pct = Math.min(100, Math.round(spend / next.amount * 100)); progTxt = fmtTk(spend) + ' / ' + fmtTk(next.amount) + ' — ' + next.name; }
+  else { pct = 100; progTxt = t('ac_max'); }
+  var progHost = document.getElementById('level-progress');
+  if (progHost) { progHost.innerHTML = '<div class="lp-track"><div class="lp-fill" style="width:' + pct + '%"></div></div><div class="lp-text"><span>' + pct + '%</span><span>' + esc(progTxt) + '</span></div>'; }
+  document.getElementById('spending-cards').innerHTML =
+    '<div class="spending-card"><div class="sp-ico">💰</div><div><div class="sp-label">Total Top-up</div><div class="sp-val">' + fmtTk(d.total_topup || 0) + '</div></div></div>'
+    + '<div class="spending-card"><div class="sp-ico">🧾</div><div><div class="sp-label">Total Spent</div><div class="sp-val">' + fmtTk(d.lifetime_spend || 0) + '</div></div></div>';
+  document.getElementById('coins-box').innerHTML = '<p><b>আপনার কয়েন:</b> <span style="font-weight:800;font-size:19px">' + (u.coins || 0) + '</span></p>'
+    + '<p class="page-sub">প্রতিদিন ডেইলি ক্লেইমে ৫০ কয়েন, ফ্রি স্পিনে ০–৫০০ কয়েন বা বিশেষ অফার মূল্য জিতুন। ' + COIN_SETTINGS.min + ' কয়েন = ৳' + Math.floor(COIN_SETTINGS.min / COIN_SETTINGS.rate) + ' ওয়ালেট।</p>';
+  var rl = document.getElementById('redeem-label');
+  if (rl) { rl.textContent = 'কয়েন রিডিম (কমপক্ষে ' + COIN_SETTINGS.min + ' কয়েন — ' + COIN_SETTINGS.rate + ' কয়েন = ৳১)'; }
+  var tgInput = document.getElementById('tg-username');
+  if (tgInput) { tgInput.value = u.telegram || ''; }
+  var tgStatus = document.getElementById('tg-status');
+  if (tgStatus) { tgStatus.textContent = u.telegram ? ('@' + u.telegram + ' — সংরক্ষিত') : 'এখনো সংরক্ষণ করা হয়নি'; }
+}
 function loadProfile() {
   apiUser('GET', '/api/me').then(function (d) {
     if (!d || d.success === false || !d.user) {
@@ -144,39 +235,18 @@ function loadProfile() {
       setTimeout(function () { window.location.href = 'login.html?next=account.html'; }, 800);
       return;
     }
-    var u = d.user;
-    /* Old site: Bronze is the starting level — shown even at ৳0. */
-    var curLevel = (d.level && d.level.name) || 'Bronze';
-    document.getElementById('profile-box').innerHTML = '<h2 style="font-size:22px;color:#020617">' + esc(u.name) + '</h2>'
-      + (u.email ? '<p class="page-sub">' + esc(u.email) + '</p>' : '')
-      + '<span class="level-pill">♛ ' + esc(curLevel) + '</span>';
-    document.getElementById('profile-stats').innerHTML =
-      '<div class="profile-stat"><div class="ps-label">ওয়ালেট ব্যালেন্স</div><div class="ps-val blue">TK ' + (u.wallet || 0) + '</div></div>'
-      + '<div class="profile-stat"><div class="ps-label">বর্তমান আয় ব্যালেন্স</div><div class="ps-val">TK ' + (d.income_balance || 0) + '</div></div>'
-      + '<div class="profile-stat"><div class="ps-label">মোট অর্ডার</div><div class="ps-val">' + (d.orders || 0) + '</div></div>'
-      + '<div class="profile-stat"><div class="ps-label">বর্তমান কয়েন</div><div class="ps-val">' + (u.coins || 0) + '</div></div>';
-    document.getElementById('support-pin').textContent = d.support_pin || '—';
-    document.getElementById('cur-level-name').textContent = curLevel;
-    var levels = d.levels || [];
-    var html = '';
-    var i;
-    for (i = 0; i < levels.length; i++) {
-      var lv = levels[i];
-      var cur = (d.level && String(lv.name) === String(d.level.name)) || (!d.level && i === 0);
-      html += '<div class="level-card' + (cur ? ' current' : '') + '"><div class="lv-ico">♛</div>'
-        + '<div class="lv-num">Lv.' + (i + 1) + '</div>'
-        + '<div class="lv-amt">' + fmtTk(lv.amount) + '</div>'
-        + '<div class="lv-name">' + esc(lv.name) + '</div>'
-        + '<div class="lv-bonus">+' + lv.bonus + '%</div></div>';
+    ME_CACHE = d;
+    renderProfileData(d);
+  });
+  api('GET', '/api/settings').then(function (s) {
+    if (s && s.settings) {
+      if (s.settings.coin_redeem_rate) { COIN_SETTINGS.rate = s.settings.coin_redeem_rate; }
+      if (s.settings.min_redeem) { COIN_SETTINGS.min = s.settings.min_redeem; }
+      if (ME_CACHE) { renderProfileData(ME_CACHE); }
     }
-    document.getElementById('level-cards').innerHTML = html;
-    document.getElementById('spending-cards').innerHTML =
-      '<div class="spending-card"><div class="sp-ico">💰</div><div><div class="sp-label">Total Top-up</div><div class="sp-val">' + fmtTk(d.total_topup || 0) + '</div></div></div>'
-      + '<div class="spending-card"><div class="sp-ico">🧾</div><div><div class="sp-label">Total Spent</div><div class="sp-val">' + fmtTk(d.lifetime_spend || 0) + '</div></div></div>';
-    document.getElementById('coins-box').innerHTML = '<p><b>আপনার কয়েন:</b> <span style="font-weight:800;font-size:19px">' + (u.coins || 0) + '</span></p>'
-      + '<p class="page-sub">প্রতিদিন ডেইলি ক্লেইমে ৫০ কয়েন, ফ্রি স্পিনে ০–৫০০ কয়েন বা বিশেষ অফার মূল্য জিতুন। ৫,০০০ কয়েন = ৳৫০ ওয়ালেট।</p>';
   });
 }
+window.onLangChange = function () { if (ME_CACHE) { renderProfileData(ME_CACHE); } };
 function loadTx() {
   apiUser('GET', '/api/transactions').then(function (d) {
     var host = document.getElementById('tx-list');
@@ -209,6 +279,15 @@ if (window.location.hash === '#spin-wheel') {
   var sw = document.getElementById('spin-wheel');
   if (sw && sw.scrollIntoView) { setTimeout(function () { sw.scrollIntoView(); }, 300); }
 }
+/* Drawer links land here with #levels / #spin-history — scroll to them. */
+function scrollToHash() {
+  var h = window.location.hash;
+  if (!h) { return; }
+  var el = document.getElementById(h.slice(1));
+  if (el && el.scrollIntoView) { setTimeout(function () { el.scrollIntoView(); }, 300); }
+}
+scrollToHash();
+window.addEventListener('hashchange', scrollToHash);
 
 var coinMsgEl = document.getElementById('coin-msg');
 document.getElementById('pin-copy-btn').onclick = function () {
@@ -380,10 +459,29 @@ document.getElementById('wheel-spin-btn').onclick = function () {
 document.getElementById('redeem-btn').onclick = function () {
   hideMsg(coinMsgEl);
   var coins = parseInt(document.getElementById('redeem-coins').value, 10);
-  if (isNaN(coins) || coins < 5000) { showMsg(coinMsgEl, 'কমপক্ষে ৫,০০০ কয়েন রিডিম করতে হবে', 'err'); return; }
+  var bal = ME_CACHE && ME_CACHE.user ? (ME_CACHE.user.coins || 0) : 0;
+  /* The original's exact toast when there are not enough coins. */
+  if (isNaN(coins) || coins < COIN_SETTINGS.min || coins > bal) { showMsg(coinMsgEl, 'You have not enough coin to redeem', 'err'); return; }
   apiUser('POST', '/api/coins/redeem', { coins: coins }).then(function (d) {
-    if (!d || d.success === false) { showMsg(coinMsgEl, (d && d.msg) ? d.msg : 'রিডিম করা যায়নি', 'err'); return; }
+    if (!d || d.success === false) {
+      var m = (d && d.msg) ? d.msg : 'রিডিম করা যায়নি';
+      if (m === 'কয়েন কম আছে') { m = 'You have not enough coin to redeem'; }
+      showMsg(coinMsgEl, m, 'err'); return;
+    }
     showMsg(coinMsgEl, (d.msg || 'রিডিম হয়েছে!'), 'ok');
+    loadProfile();
+  });
+};
+var tgMsgEl = document.getElementById('tg-msg');
+document.getElementById('tg-save-btn').onclick = function () {
+  hideMsg(tgMsgEl);
+  var tg = document.getElementById('tg-username').value.replace(/^\s+|\s+$/g, '');
+  var btn = document.getElementById('tg-save-btn');
+  btn.disabled = true;
+  apiUser('POST', '/api/profile/update', { telegram: tg }).then(function (d) {
+    btn.disabled = false;
+    if (!d || d.success === false) { showMsg(tgMsgEl, (d && d.msg) ? d.msg : 'সংরক্ষণ করা যায়নি', 'err'); return; }
+    showMsg(tgMsgEl, (d.msg || 'প্রোফাইল সংরক্ষণ হয়েছে'), 'ok');
     loadProfile();
   });
 };

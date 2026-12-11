@@ -172,7 +172,8 @@ function checkPassword(pw, stored) {
 /* ---------- users / sessions ---------- */
 function publicUser(u) {
   return { id: u.id, name: u.name, phone: u.phone || '', email: u.email || '',
-    wallet: u.wallet || 0, coins: int(u.coins, 0), blocked: !!u.blocked, created_at: u.created_at || '' };
+    wallet: u.wallet || 0, coins: int(u.coins, 0), blocked: !!u.blocked, created_at: u.created_at || '',
+    telegram: u.telegram || '', referral_code: u.referral_code || '' };
 }
 /* Levels / tiers (EXACT live settings blob thresholds + bonus %):
  * Bronze ৳2,000/0.1%, Silver ৳5,000/0.2%, Gold ৳10,000/0.3%,
@@ -288,6 +289,31 @@ function findUserByEmail(email) {
 }
 function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim()); }
 function saveUser(u) { return dbPut('/users/' + u.id, u); }
+/* Referral codes: the original's links are /rfl/<code> where the code
+ * is a 25-char cuid-style string (e.g. cmxhbq4se0re35p2y88mcdj00).
+ * Every user gets one at register (or on first /api/me after deploy);
+ * /referral_codes/<code> maps it back to the user. */
+function makeReferralCode() {
+  var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  var out = 'c';
+  var i;
+  for (i = 0; i < 24; i++) { out += chars.charAt(Math.floor(Math.random() * chars.length)); }
+  return out;
+}
+function ensureReferralCode(u) {
+  if (!u || u.referral_code) { return Promise.resolve(u); }
+  u.referral_code = makeReferralCode();
+  return saveUser(u).then(function () {
+    return dbPut('/referral_codes/' + safeKey(u.referral_code), { userId: u.id, created_at: iso() });
+  }).then(function () { return u; });
+}
+function resolveReferrer(ref) {
+  return dbGet('/referral_codes/' + safeKey(ref)).then(function (idx) {
+    if (idx && idx.userId) { return dbGet('/users/' + safeKey(idx.userId)); }
+    /* Backwards compatibility: older links carried the raw user id. */
+    return dbGet('/users/' + safeKey(ref));
+  });
+}
 function issueSession(userId, role) {
   var token = randToken();
   var sess = { token: token, userId: userId, role: role || 'user',
@@ -463,13 +489,17 @@ var DEFAULT_SETTINGS = {
   messenger: 'https://t.me/khelobangladesh_live',
   telegram_channel: 'https://t.me/khelobangladesh_live',
   /* Coins (live settings blob keys kept where they exist):
-   * dailyclame 50 = daily-claim coins, videocoin 5000 (video reward,
-   * not built — no video provider), min_redeem 5000 coins,
-   * coin_amount 500 = referral bonus coins (default). */
+   * dailyclame 50 = daily-claim coins, video_reward_coins 5000 =
+   * the 5000-coin video-upload task reward (see /api/video-task/*),
+   * min_redeem 5000 coins, coin_amount 500 = referral bonus coins.
+   * coin_redeem_rate 500 = 500 coins per ৳1 (the original's rule:
+   * "500 কয়েন = ১ TK", 100 coins = 0.2 TK — verified from the
+   * original site's referral page, 2026-12-11). */
   dailyclame: 50,
   min_redeem: 5000,
   referral_bonus_coins: 500,
-  coin_redeem_rate: 100, /* coins per ৳1 when redeeming coins */
+  video_reward_coins: 5000,
+  coin_redeem_rate: 500, /* coins per ৳1 when redeeming coins */
   spin_prizes: [0, 10, 50, 100, 500],
   spin_wheel_enabled: '1',
   /* Spin offer prizes (old site: a spin can win a special offer price
@@ -535,6 +565,13 @@ function apiSettings(req, res) {
       registration_open: s.registration_open !== false,
       pwa_popup_enabled: String(s.pwa_popup_enabled === undefined ? '1' : s.pwa_popup_enabled),
       messenger: s.messenger || '', telegram_channel: s.telegram_channel || '',
+      /* Coin rules the storefront renders (refer/account pages read
+       * these live — never hard-code the rate in the client). */
+      coin_redeem_rate: int(s.coin_redeem_rate, 500),
+      min_redeem: int(s.min_redeem, 5000),
+      dailyclame: int(s.dailyclame, 50),
+      referral_bonus_coins: int(s.referral_bonus_coins, 500),
+      video_reward_coins: int(s.video_reward_coins, 5000),
       /* TrxID Instant Pay (video flow) is always on — it is NOT gated
        * on the SSLCommerz env. The SSLCommerz hosted checkout below is
        * kept for later use; the storefront Instant Pay is the TrxID
@@ -970,11 +1007,13 @@ function apiRegister(req, res, body) {
   ]).then(function (found) {
     if (found[0] || found[1]) { errJson(res, 400, 'এই ইমেইল/নম্বরে ইতিমধ্যে অ্যাকাউন্ট আছে — লগইন করুন'); return null; }
     var u = { id: uid('u'), name: name, phone: phone, email: email,
-      password_hash: hashPassword(pw), wallet: 0, coins: 0, created_at: iso() };
+      password_hash: hashPassword(pw), wallet: 0, coins: 0, created_at: iso(),
+      referral_code: makeReferralCode() };
     return saveUser(u).then(function () {
       var jobs = [];
       if (phone) { jobs.push(dbPut('/users_by_phone/' + safeKey(phone), u.id)); }
       if (email) { jobs.push(dbPut('/users_by_email/' + safeKey(email), u.id)); }
+      jobs.push(dbPut('/referral_codes/' + safeKey(u.referral_code), { userId: u.id, created_at: iso() }));
       return Promise.all(jobs);
     }).then(function () {
       return issueSession(u.id, 'user');
@@ -1124,6 +1163,9 @@ function apiLogout(req, res) {
 function apiMe(req, res) {
   return authUser(req).then(function (u) {
     if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    return ensureReferralCode(u);
+  }).then(function (u) {
+    if (!u) { return; }
     return Promise.all([
       dbList('/deposits').then(function (d) { return d.filter(function (x) { return x.userId === u.id; }).length; }),
       dbList('/orders').then(function (o) { return o.filter(function (x) { return x.userId === u.id; }).length; }),
@@ -1135,6 +1177,7 @@ function apiMe(req, res) {
       ok(res, { user: publicUser(u), deposits: c[0], orders: c[1],
         lifetime_spend: c[2].total, completed_orders: c[2].completedOrders,
         total_topup: c[4], income_balance: 0, support_pin: supportPinFor(u.id),
+        referral_link: '/rfl/' + (u.referral_code || ''),
         level: lv ? { name: lv.name, amount: lv.amount, bonus: lv.bonus } : null,
         levels: levelsFromSettings(c[3]) });
     });
@@ -1586,8 +1629,9 @@ function apiUpdateRefrl(req, res, body) {
     if (!ref) { errJson(res, 400, 'রেফারেল কোড দিন'); return; }
     if (u.referred_by) { ok(res, { message: 'রেফারার ইতিমধ্যে সেট করা আছে', referred_by: u.referred_by }); return; }
     if (String(ref) === String(u.id)) { errJson(res, 400, 'নিজেকে রেফার করা যাবে না'); return; }
-    return dbGet('/users/' + safeKey(ref)).then(function (referrer) {
+    return resolveReferrer(ref).then(function (referrer) {
       if (!referrer) { errJson(res, 404, 'রেফারেল কোডটি সঠিক নয়'); return; }
+      if (String(referrer.id) === String(u.id)) { errJson(res, 400, 'নিজেকে রেফার করা যাবে না'); return; }
       u.referred_by = referrer.id;
       return saveUser(u).then(function () {
         audit('referral_set', u.id, 'referred by ' + referrer.id);
@@ -1638,7 +1682,7 @@ function apiCoinsRedeem(req, res, body) {
     if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
     return getSettings().then(function (s) {
       var min = int(s.min_redeem, 5000);
-      var rate = int(s.coin_redeem_rate, 100); /* coins per ৳1 */
+      var rate = int(s.coin_redeem_rate, 500); /* coins per ৳1 */
       var coins = int(body.coins, 0);
       if (coins < min) { errJson(res, 400, 'কমপক্ষে ' + min + ' কয়েন রিডিম করতে হবে'); return; }
       if (rate <= 0) { errJson(res, 400, 'রিডিম রেট ঠিক করা নেই — অ্যাডমিনের সাথে যোগাযোগ করুন'); return; }
@@ -1657,6 +1701,124 @@ function apiCoinsRedeem(req, res, body) {
     if (e.message === 'insufficient_coins') { errJson(res, 400, 'কয়েন কম আছে'); }
     else { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); }
   });
+}
+/* ---------- referral code lookup, coin history, profile, video task -- */
+/* GET /api/referral/by-code?code= — public: who owns this /rfl/ code. */
+function apiReferralByCode(req, res, q) {
+  var code = String(q.code || '').trim();
+  if (!code) { errJson(res, 400, 'কোড দিন'); return Promise.resolve(); }
+  return resolveReferrer(code).then(function (u) {
+    if (!u) { errJson(res, 404, 'রেফারেল কোডটি সঠিক নয়'); return; }
+    ok(res, { name: u.name || '', code: code });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+/* GET /api/coin-history?page=&per= — the user's own coin earnings
+ * (daily claim, spin, referral bonus, video reward, redeem). The
+ * original's refer page shows this as "সাম্প্রতিক রেফারেল আয়". */
+function apiCoinHistory(req, res, q) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    var page = Math.max(1, int(q.page, 1));
+    var per = Math.min(50, Math.max(1, int(q.per, 10)));
+    return dbList('/coin_logs').then(function (list) {
+      var mine = list.filter(function (x) { return x.userId === u.id; });
+      mine.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+      var total = mine.length;
+      var pages = Math.max(1, Math.ceil(total / per));
+      if (page > pages) { page = pages; }
+      ok(res, { logs: mine.slice((page - 1) * per, page * per), total: total, page: page, pages: pages });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+/* POST /api/profile/update — rename yourself + save your Telegram
+ * username (the original's "Telegram Account" card). There is no
+ * Telegram bot, so the username is stored for support to reach you by
+ * — it is shown as "সংরক্ষিত", never as bot-verified. */
+function apiProfileUpdate(req, res, body) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    var changed = false;
+    if (body.name !== undefined) {
+      var name = String(body.name || '').trim().slice(0, 60);
+      if (name.length < 2) { errJson(res, 400, 'নাম কমপক্ষে ২ অক্ষরের হতে হবে'); return; }
+      u.name = name; changed = true;
+    }
+    if (body.telegram !== undefined) {
+      var tg = String(body.telegram || '').trim().replace(/^@+/, '').slice(0, 32);
+      if (tg && !/^[A-Za-z0-9_]{3,32}$/.test(tg)) { errJson(res, 400, 'সঠিক Telegram ইউজারনেম দিন (ইংরেজি অক্ষর, সংখ্যা বা _)'); return; }
+      u.telegram = tg; changed = true;
+    }
+    if (!changed) { errJson(res, 400, 'বদলানোর কিছু নেই'); return; }
+    return saveUser(u).then(function () {
+      audit('profile_update', u.id, 'name/telegram');
+      ok(res, { user: publicUser(u), message: 'প্রোফাইল সংরক্ষণ হয়েছে' });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+/* ---------- 5000-coin video task (the original's refer-page task) ------ */
+/* A user uploads a video about the site (link), Admin reviews it, and on
+ * approve the user gets video_reward_coins (default 5000). One pending
+ * task per user at a time; approve credits exactly once (the row is
+ * marked decided BEFORE the credit, so a retry can never double-pay). */
+function apiVideoTaskSubmit(req, res, body) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    var url = String(body.video_url || body.url || '').trim().slice(0, 500);
+    if (!/^https?:\/\/.+\..+/.test(url)) { errJson(res, 400, 'সঠিক ভিডিও লিংক দিন (https://...)'); return; }
+    return dbList('/video_tasks').then(function (list) {
+      var pend = list.some(function (t) { return t.userId === u.id && t.status === 'pending'; });
+      if (pend) { errJson(res, 400, 'আপনার আগের ভিডিওটি এখনো রিভিউতে আছে — সেটির সিদ্ধান্তের পর আবার জমা দিন'); return null; }
+      var t = { id: uid('vt'), userId: u.id, userName: u.name || '', video_url: url,
+        status: 'pending', created_at: iso() };
+      return dbPut('/video_tasks/' + t.id, t).then(function () {
+        audit('video_task_submit', u.id, t.id);
+        ok(res, { task: t, message: 'ভিডিও জমা হয়েছে — অ্যাডমিন রিভিউ করবেন' });
+      });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+function apiVideoTaskMine(req, res) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    return dbList('/video_tasks').then(function (list) {
+      var mine = list.filter(function (t) { return t.userId === u.id; });
+      mine.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+      ok(res, { tasks: mine.slice(0, 20) });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
+}
+function adminVideoTasks(req, res, body, method, id) {
+  return needAdmin(req, res).then(function (s) {
+    if (!s) { return; }
+    if (method === 'GET' && !id) {
+      return dbList('/video_tasks').then(function (list) {
+        list.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+        ok(res, { tasks: list });
+      });
+    }
+    if (method === 'POST' && id) {
+      var action = String(body.action || '');
+      if (action !== 'approve' && action !== 'reject') { errJson(res, 400, 'approve অথবা reject দিন'); return; }
+      return dbGet('/video_tasks/' + safeKey(id)).then(function (t) {
+        if (!t) { errJson(res, 404, 'টাস্ক পাওয়া যায়নি'); return null; }
+        if (t.status !== 'pending') { errJson(res, 400, 'এই টাস্কের সিদ্ধান্ত ইতিমধ্যে হয়েছে'); return null; }
+        t.status = action === 'approve' ? 'approved' : 'rejected';
+        t.decided_at = iso();
+        if (body.note) { t.note = String(body.note).slice(0, 200); }
+        return dbPut('/video_tasks/' + t.id, t).then(function () {
+          if (action !== 'approve') { audit('video_task_reject', t.userId, t.id); return { task: t }; }
+          return getSettings().then(function (st) {
+            var reward = int(st.video_reward_coins, 5000);
+            return addCoins(t.userId, reward, 'video_reward', t.id).then(function () {
+              audit('video_task_approve', t.userId, '+' + reward + ' coins for ' + t.id);
+              return { task: t, credited: reward };
+            });
+          });
+        }).then(function (r) { ok(res, r); });
+      });
+    }
+    errJson(res, 405, 'method not allowed');
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
 }
 function apiShopOrder(req, res, body) {
   return authUser(req).then(function (u) {
@@ -1882,6 +2044,28 @@ function apiPayFail(req, res, q) {
 function apiPayCancel(req, res, q) {
   redirectTo(res, '/paymentfailed');
   return Promise.resolve();
+}
+/* POST /api/pay/cancel — the buyer taps ✕ on the gateway page: the
+ * pending Instant Pay order is really cancelled (not just a redirect),
+ * then the client shows paymentfailed.html?cancelled=1 — the original's
+ * "পেমেন্ট বাতিল — আপনি এই পেমেন্টটি বাতিল করেছেন।" page. */
+function apiPayCancelUser(req, res, body) {
+  return authUser(req).then(function (u) {
+    if (!u) { errJson(res, 401, 'লগইন করুন'); return; }
+    var orderId = String(body.order_id || body.orderId || '');
+    if (!orderId) { errJson(res, 400, 'অর্ডার দিন'); return; }
+    return dbGet('/orders/' + safeKey(orderId)).then(function (o) {
+      if (!o) { errJson(res, 404, 'অর্ডার পাওয়া যায়নি'); return; }
+      if (o.userId !== u.id) { errJson(res, 403, 'এই অর্ডারটি আপনার নয়'); return; }
+      if (o.status !== 'pending') { errJson(res, 400, 'এই অর্ডারটি আর বাতিল করা যাবে না'); return; }
+      o.status = 'cancelled';
+      o.decided_by = 'user-cancel';
+      return dbPut('/orders/' + o.id, o).then(function () {
+        audit('pay_cancel', u.id, o.id);
+        ok(res, { cancelled: true, order_id: o.id });
+      });
+    });
+  }).catch(function (e) { errJson(res, 500, 'সার্ভার সমস্যা: ' + e.message); });
 }
 function apiPayIpn(req, res, body) {
   var tranId = String(body.tran_id || body.tranId || '');
@@ -2246,7 +2430,7 @@ function adminSettings(req, res, body, method) {
      'messenger', 'telegram_channel', 'pwa_popup_enabled'].forEach(function (k) {
       if (body[k] !== undefined) { patch[k] = String(body[k]).slice(0, 500); }
     });
-    ['dailyclame', 'min_redeem', 'referral_bonus_coins', 'coin_redeem_rate'].forEach(function (k) {
+    ['dailyclame', 'min_redeem', 'referral_bonus_coins', 'coin_redeem_rate', 'video_reward_coins'].forEach(function (k) {
       if (body[k] !== undefined) { patch[k] = int(body[k], 0); }
     });
     if (body.registration_open !== undefined) { patch.registration_open = !!body.registration_open; }
@@ -2385,6 +2569,7 @@ function serveStatic(req, res, pathname) {
   if (PRETTY_ROUTES[p]) { p = PRETTY_ROUTES[p]; }
   else if (/^\/category\/[^\/]+$/.test(p)) { p = '/category.html'; }
   else if (/^\/topup\/[^\/]+\/.+$/.test(p)) { p = '/product.html'; }
+  else if (/^\/rfl\/[A-Za-z0-9]+$/.test(p)) { p = '/rfl.html'; }
   var file = path.join(__dirname, 'public', decodeURIComponent(p));
   var root = path.join(__dirname, 'public');
   if (file.slice(0, root.length) !== root) { errJson(res, 403, 'forbidden'); return; }
@@ -2452,11 +2637,17 @@ var server = http.createServer(function (req, res) {
       if (method === 'GET' && pathname === '/api/pay/success') { return done(apiPaySuccess(req, res, query)); }
       if (method === 'GET' && pathname === '/api/pay/fail') { return done(apiPayFail(req, res, query)); }
       if (method === 'GET' && pathname === '/api/pay/cancel') { return done(apiPayCancel(req, res, query)); }
+      if (method === 'POST' && pathname === '/api/pay/cancel') { return done(apiPayCancelUser(req, res, body)); }
       if (pathname === '/api/pay/ipn') { return done(apiPayIpn(req, res, body)); }
       if (method === 'POST' && pathname === '/api/daily-claim') { return done(apiDailyClaim(req, res)); }
       if (method === 'GET' && pathname === '/api/spin/status') { return done(apiSpinStatus(req, res)); }
       if (method === 'POST' && pathname === '/api/spin') { return done(apiSpin(req, res)); }
       if (method === 'POST' && pathname === '/api/updaterefrl') { return done(apiUpdateRefrl(req, res, body)); }
+      if (method === 'GET' && pathname === '/api/referral/by-code') { return done(apiReferralByCode(req, res, query)); }
+      if (method === 'GET' && pathname === '/api/coin-history') { return done(apiCoinHistory(req, res, query)); }
+      if (method === 'POST' && pathname === '/api/profile/update') { return done(apiProfileUpdate(req, res, body)); }
+      if (method === 'POST' && pathname === '/api/video-task/submit') { return done(apiVideoTaskSubmit(req, res, body)); }
+      if (method === 'GET' && pathname === '/api/video-task/mine') { return done(apiVideoTaskMine(req, res)); }
       if (method === 'POST' && pathname === '/api/orderscoin') { return done(apiOrdersCoin(req, res, body)); }
       if (method === 'POST' && pathname === '/api/coins/redeem') { return done(apiCoinsRedeem(req, res, body)); }
       if (method === 'POST' && pathname === '/api/shoporder') { return done(apiShopOrder(req, res, body)); }
@@ -2510,6 +2701,9 @@ var server = http.createServer(function (req, res) {
       if (pathname === '/api/admin/shop-orders') { return done(adminShopOrders(req, res, null, body, method)); }
       m = pathname.match(/^\/api\/admin\/shop-orders\/([^\/]+)$/);
       if (m) { return done(adminShopOrders(req, res, decodeURIComponent(m[1]), body, method)); }
+      if (pathname === '/api/admin/video-tasks') { return done(adminVideoTasks(req, res, body, method, null)); }
+      m = pathname.match(/^\/api\/admin\/video-tasks\/([^\/]+)$/);
+      if (m) { return done(adminVideoTasks(req, res, body, method, decodeURIComponent(m[1]))); }
       errJson(res, 404, 'api not found');
     }).catch(function (e) { console.error('[api]', pathname, e.message); try { errJson(res, 500, 'সার্ভার সমস্যা'); } catch (e2) {} });
     return;

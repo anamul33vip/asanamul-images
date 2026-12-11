@@ -79,7 +79,7 @@ function cleanup() {
       });
     }).catch(function () {});
   }
-  return Promise.all([delByUser('transactions'), delByUser('coin_logs')]).then(function () {
+  return Promise.all([delByUser('transactions'), delByUser('coin_logs'), delByUser('video_tasks'), delByUser('referral_codes')]).then(function () {
     return Promise.all(jobs);
   });
 }
@@ -305,6 +305,25 @@ async function main() {
   check('admin delete coupon', cpDel.status === 200, JSON.stringify(cpDel.body));
   var cpList2 = await req('GET', '/api/admin/coupons', null, adminTok);
   check('coupon gone from list after delete', !(cpList2.body.coupons || []).some(function (c) { return c.id === cpId; }));
+
+  /* --- pass 5: video tasks (5000-coin upload task) + coin rate --- */
+  var sGet2 = await req('GET', '/api/admin/settings', null, adminTok);
+  check('admin settings shows coin rate 500 + video reward 5000', sGet2.status === 200 && sGet2.body.settings.coin_redeem_rate === 500 && sGet2.body.settings.video_reward_coins === 5000, JSON.stringify(sGet2.body.settings));
+  var vt1 = await req('POST', '/api/video-task/submit', { video_url: 'https://youtu.be/adminverify1' }, tok);
+  check('user submits video task', vt1.status === 200 && vt1.body.task && vt1.body.task.status === 'pending', JSON.stringify(vt1.body));
+  var vtId = vt1.body.task.id;
+  var vtNoAuth = await req('GET', '/api/admin/video-tasks');
+  check('admin video tasks without token -> 401', vtNoAuth.status === 401);
+  var vtList = await req('GET', '/api/admin/video-tasks', null, adminTok);
+  check('admin video tasks lists it', vtList.status === 200 && (vtList.body.tasks || []).some(function (x) { return x.id === vtId; }), JSON.stringify(vtList.body).slice(0, 300));
+  var vtBadAction = await req('POST', '/api/admin/video-tasks/' + vtId, { action: 'maybe' }, adminTok);
+  check('admin video task bad action -> 400', vtBadAction.status === 400, JSON.stringify(vtBadAction.body));
+  var vtAp = await req('POST', '/api/admin/video-tasks/' + vtId, { action: 'approve' }, adminTok);
+  check('admin approve video task credits 5000', vtAp.status === 200 && vtAp.body.credited === 5000, JSON.stringify(vtAp.body));
+  var meVt = await req('GET', '/api/me', null, tok);
+  check('user coins 5000 after admin approve', meVt.status === 200 && meVt.body.user.coins === 5000, JSON.stringify(meVt.body));
+  var vtAp2 = await req('POST', '/api/admin/video-tasks/' + vtId, { action: 'approve' }, adminTok);
+  check('admin approve video task twice -> 400', vtAp2.status === 400, JSON.stringify(vtAp2.body));
 
   /* --- logs --- */
   var lg = await req('GET', '/api/admin/logs', null, adminTok);

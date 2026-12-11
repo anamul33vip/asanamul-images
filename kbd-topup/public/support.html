@@ -24,9 +24,11 @@
     <p style="margin:10px 0">যেকোন সমস্যায় এখানে ক্লিক করে আমাদের Whatsapp HelpLine এ মেসেজ দিন।</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn" id="wa-help" href="https://wa.me/8801817850826" target="_blank" rel="noopener">WhatsApp HelpLine</a>
+      <a class="btn" id="tg-help" href="https://t.me/crackffpanel" target="_blank" rel="noopener">Telegram Support</a>
+      <a class="btn" id="msgr-help" href="https://t.me/khelobangladesh_live" target="_blank" rel="noopener">Messenger Support</a>
       <a class="btn orange" href="https://youtu.be/JeG9JSmOmDs" target="_blank" rel="noopener">কিভাবে টপআপ করবেন — ভিডিও দেখুন ▶</a>
     </div>
-    <p style="margin:14px 0 6px">ফেসবুক পেজের লিংক শীঘ্রই আসছে।</p>
+    <p style="margin:14px 0 6px">ফেসবুক: <a id="fb-link" href="https://t.me/khelobangladesh_live" target="_blank" rel="noopener">KBD TopUp</a></p>
   </div>
 
   <div class="card" style="margin-top:16px">
@@ -45,6 +47,11 @@ loadTicker();
 api('GET', '/api/settings').then(function (d) {
   var s = (d && d.settings) || {};
   if (s.whatsapp) { document.getElementById('wa-help').href = s.whatsapp; }
+  if (s.telegram) { document.getElementById('tg-help').href = s.telegram; }
+  if (s.messenger) { document.getElementById('msgr-help').href = s.messenger; }
+  /* The original's own fb field points at the channel link — use the
+   * admin's facebook URL when one is set, else the channel link. */
+  if (s.facebook) { document.getElementById('fb-link').href = s.facebook; }
   if (s.support_hours) { document.getElementById('support-hours').textContent = s.support_hours; }
 });
 </script>

@@ -52,7 +52,7 @@
   <div class="gw-top">
     <a class="gw-icon" href="index.html" aria-label="হোম">⌂</a>
     <div class="gw-logo"><img src="/images/logo.jpg" alt="KBD TopUp"></div>
-    <a class="gw-icon" href="index.html" aria-label="বন্ধ করুন">✕</a>
+    <button class="gw-icon" type="button" id="gw-close-btn" aria-label="বন্ধ করুন">✕</button>
   </div>
   <div class="msg" id="msg" style="margin:12px 0 0"></div>
   <div id="loading"><p class="page-sub" style="text-align:center">লোড হচ্ছে...</p></div>
@@ -64,7 +64,7 @@
         <p class="gw-amount" id="pay-amount"></p>
       </div>
       <div style="padding:16px" id="method-list">
-        <button class="gw-mb-btn" type="button" id="mb-btn">মোবাইল ব্যাংকিং</button>
+        <button class="gw-mb-btn" type="button" id="mb-btn" data-i18n="pay_mb">মোবাইল ব্যাংকিং</button>
         <div class="gw-tiles" id="gw-tiles">
           <button type="button" class="gw-tile nagad pay-method-btn" data-provider="nagad"><img class="gw-tile-logo" src="/images/nagad-logo.png" alt="নগদ" onerror="this.style.display='none'"><span class="gw-tile-name">নগদ</span></button>
           <button type="button" class="gw-tile rocket pay-method-btn" data-provider="rocket"><img class="gw-tile-logo" src="/images/rocket-logo.png" alt="রকেট" onerror="this.style.display='none'"><span class="gw-tile-name">রকেট</span></button>
@@ -89,6 +89,14 @@ var payNumbers = { bkash: '01817850826', nagad: '01817850826', rocket: '01817850
 var providerNames = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
 var providerDial = { bkash: '*247#', nagad: '*167#', rocket: '*322#' };
 var msgEl = document.getElementById('msg');
+/* ✕ (the original's gateway close): really cancel the pending order,
+ * then show the original's "পেমেন্ট বাতিল" page. */
+document.getElementById('gw-close-btn').onclick = function () {
+  if (!order || order.status !== 'pending') { window.location.href = 'index.html'; return; }
+  apiUser('POST', '/api/pay/cancel', { order_id: order.id }).then(function () {
+    window.location.href = 'paymentfailed.html?cancelled=1';
+  });
+};
 document.getElementById('mb-btn').onclick = function () {
   var t = document.getElementById('gw-tiles');
   t.style.display = (t.style.display === 'none') ? 'grid' : 'none';
@@ -117,11 +125,11 @@ function showMethod(provider) {
   var name = providerNames[provider] || provider;
   var steps = payInstructions(provider, num, '৳' + order.price);
   var html = '<div class="gw-detail ' + provider + '">'
-    + '<h2 class="font-primary">ট্রানজেকশন আইডি দিন</h2>'
+    + '<h2 class="font-primary">' + esc(t('pay_trxid')) + '</h2>'
     + '<p class="gw-provider">' + esc(name) + ' দিয়ে পেমেন্ট করুন</p>'
-    + '<p style="margin-top:10px">এই নম্বরে টাকা পাঠান</p>'
+    + '<p style="margin-top:10px">' + esc(t('pay_send')) + '</p>'
     + '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="pay-num">' + esc(num) + '</span>'
-    + '<button class="btn small" type="button" id="copy-num-btn">কপি করুন</button></div>'
+    + '<button class="btn small" type="button" id="copy-num-btn">' + esc(t('pay_copy')) + '</button></div>'
     + '<p style="margin-top:8px">টাকার পরিমাণ <b>৳' + order.price + '</b></p>'
     + '<ul class="pay-steps">';
   var i;
@@ -130,7 +138,7 @@ function showMethod(provider) {
     + '<div style="margin-top:14px"><label>ট্রানজেকশন আইডি (TrxID) *</label>'
     + '<input type="text" id="trxid" placeholder="ট্রানজেকশন আইডি দিন" maxlength="20" style="text-transform:uppercase">'
     + '<p class="hint" id="verify-msg" style="font-size:13px;margin-top:6px"></p>'
-    + '<button class="btn block" type="button" id="verify-btn" style="margin-top:10px">ভেরিফাই</button>'
+    + '<button class="btn block" type="button" id="verify-btn" style="margin-top:10px">' + esc(t('pay_verify')) + '</button>'
     + '<button class="btn small ghost block" type="button" id="back-btn" style="margin-top:8px">অন্য মাধ্যম বেছে নিন</button></div>'
     + '</div>';
   var host = document.getElementById('method-detail');
@@ -138,7 +146,7 @@ function showMethod(provider) {
   host.style.display = 'block';
   document.getElementById('method-list').style.display = 'none';
   document.getElementById('copy-num-btn').onclick = function () {
-    var done = function () { this.textContent = 'কপি হয়েছে!'; var b = this; setTimeout(function () { b.textContent = 'কপি করুন'; }, 1500); };
+    var done = function () { this.textContent = t('rf_copied'); var b = this; setTimeout(function () { b.textContent = t('pay_copy'); }, 1500); };
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(num).then(done, done); }
     else { done(); }
   };
@@ -158,7 +166,7 @@ function showMethod(provider) {
     vm.style.color = '#ffffff';
     apiUser('POST', '/api/pay/verify', { order_id: order.id, provider: provider, trxid: trxid }).then(function (d) {
       btn.disabled = false;
-      btn.textContent = 'ভেরিফাই';
+      btn.textContent = t('pay_verify');
       if (d && d.verified === true) {
         document.getElementById('method-detail').style.display = 'none';
         document.getElementById('method-list').style.display = 'none';

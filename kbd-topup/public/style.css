@@ -51,7 +51,43 @@ nav.desktop a:hover { color: #f56b01; text-decoration: none; }
 .wallet-pill { display: inline-flex; align-items: center; gap: 6px; background: #eef2f7; border: none; color: #020617; font-weight: 700; padding: 0 0 0 12px; border-radius: 9999px; font-size: 14px; white-space: nowrap; overflow: hidden; }
 .wallet-pill .wp-plus { display: inline-grid; place-items: center; width: 36px; height: 36px; background: #1d4ed8; color: #fff; font-size: 20px; font-weight: 800; line-height: 1; }
 .wallet-pill:hover { text-decoration: none; }
-.avatar-circle { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 9999px; background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; font-weight: 800; font-size: 17px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.avatar-circle { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 9999px; background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; font-weight: 800; font-size: 17px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); cursor: pointer; padding: 0; font-family: inherit; }
+.avatar-circle.big { width: 52px; height: 52px; font-size: 23px; cursor: default; }
+/* Profile drawer (avatar tap — original site's slide-in menu). */
+.drawer-overlay { position: fixed; inset: 0; background: rgba(2,6,23,.55); z-index: 90; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(78vw, 340px); background: #fff; z-index: 91; box-shadow: -4px 0 24px rgba(0,0,0,.25); padding: 18px 16px; overflow-y: auto; }
+.drawer-close { position: absolute; top: 10px; right: 12px; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 9999px; font-size: 15px; color: #334155; cursor: pointer; }
+.drawer-head { display: flex; align-items: center; gap: 12px; padding: 8px 0 16px; border-bottom: 1px solid #e2e8f0; }
+.drawer-name { font-size: 18px; font-weight: 800; color: #020617; }
+.drawer-email { font-size: 13px; color: #64748b; word-break: break-all; }
+.drawer-menu { display: flex; flex-direction: column; padding: 8px 0; }
+.drawer-menu a { display: block; padding: 13px 8px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-weight: 600; font-size: 15px; text-decoration: none; }
+.drawer-menu a:active { background: #f8fafc; }
+.drawer-lang { display: flex; align-items: center; justify-content: space-between; padding: 14px 8px; font-weight: 600; color: #0f172a; border-bottom: 1px solid #f1f5f9; }
+.drawer-lang select { border: 1px solid #e2e8f0; border-radius: .5rem; padding: 6px 8px; font-family: inherit; font-size: 14px; }
+.drawer-logout { margin-top: 16px; }
+/* Quick-amount chips (Add Money — original's amount shortcuts). */
+.quick-amounts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.quick-amounts button { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 9999px; padding: 8px 16px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.quick-amounts button:active { background: #dbeafe; border-color: #1d4ed8; }
+/* Refer page: share icons + video task + history table. */
+.share-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 9999px; color: #fff; cursor: pointer; border: none; padding: 0; }
+.share-btn svg { width: 22px; height: 22px; }
+.share-fb { background: #1877f2; }
+.share-wa { background: #25d366; }
+.share-gmail { background: #ea4335; }
+.share-msgr { background: #0084ff; }
+.share-imo { background: #00b2ff; }
+.hist-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.hist-table th, .hist-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
+.hist-table th { color: #64748b; font-weight: 600; }
+.pager { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; }
+/* Level progress bar (account page — original's "Progress to Next Level"). */
+.level-progress { margin-top: 10px; }
+.level-progress .lp-track { height: 10px; background: #e2e8f0; border-radius: 9999px; overflow: hidden; }
+.level-progress .lp-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #f97316); border-radius: 9999px; }
+.level-progress .lp-text { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-top: 6px; }
 /* Mobile header must fit 360px (old site: logo + lang + avatar, no wallet pill
  * in the header; ours adds the wallet pill, so the logo yields instead).
  * Budget at 360px: container padding 16 -> content 344; brand 128+8=136 +

@@ -15,22 +15,31 @@
 <body>
 <header class="site" id="site-header"></header>
 <main class="container">
-  <h1 class="page-title font-primary">অ্যাড মানি</h1>
+  <h1 class="page-title font-primary" data-i18n="am_title">অ্যাড মানি</h1>
   <p class="page-sub">সুরক্ষিত পেমেন্টের মাধ্যমে আপনার ওয়ালেট রিচার্জ করুন</p>
   <div class="msg" id="msg"></div>
 
   <div class="box-form" style="padding:18px" id="am-step1">
     <h3 class="font-primary">ওয়ালেটে টাকা যোগ করুন</h3>
-    <p class="page-sub">কত টাকা যোগ করবেন?</p>
+    <p class="page-sub" data-i18n="am_how">কত টাকা যোগ করবেন?</p>
     <div class="field">
       <label for="amount">পরিমাণ (৳)</label>
       <input type="number" id="amount" placeholder="১০ - ৫০০০০" min="10" max="50000">
       <div class="hint">সর্বনিম্ন ৳১০, সর্বোচ্চ ৳৫০,০০০</div>
       <div class="hint">ফি প্রযোজ্য - আপনি জমা পাবেন</div>
+      <div class="quick-amounts" id="quick-amounts">
+        <button type="button" data-amt="50">৳৫০</button>
+        <button type="button" data-amt="100">৳১০০</button>
+        <button type="button" data-amt="300">৳৩০০</button>
+        <button type="button" data-amt="500">৳৫০০</button>
+        <button type="button" data-amt="720">৳৭২০</button>
+        <button type="button" data-amt="1000">৳১০০০</button>
+      </div>
     </div>
-    <p class="page-sub" style="margin-top:14px">কিভাবে টাকা যোগ করবেন — ভিডিওটি দেখে সহজে টাকা যোগ করুন</p>
+    <p class="page-sub" style="margin-top:14px" data-i18n="am_tuto">কিভাবে টাকা যোগ করবেন — ভিডিওটি দেখে সহজে টাকা যোগ করুন</p>
     <div class="footer-video" style="padding:0"><div class="fv-in"><iframe src="https://www.youtube.com/embed/JeG9JSmOmDs" title="কিভাবে টাকা যোগ করবেন" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div></div>
-    <button class="btn block" id="am-next-btn" type="button" style="margin-top:14px">ঠিক আছে, এগিয়ে যান</button>
+    <button class="btn block" id="am-next-btn" type="button" style="margin-top:14px" data-i18n="am_next">ঠিক আছে, এগিয়ে যান</button>
+    <p class="page-sub" id="login-email-line" style="text-align:center;margin-top:10px"></p>
   </div>
 
   <div class="box-form" style="padding:18px;display:none" id="am-step2">
@@ -59,6 +68,7 @@
       <div id="send-to-box" style="font-weight:800;font-size:17px"></div>
       <button class="btn small ghost" id="copy-num-btn" type="button" style="margin-top:6px">কপি</button>
     </div>
+    <div id="dep-steps" style="margin:10px 0"></div>
     <div class="field">
       <label for="trxid">ট্রানজেকশন আইডি (TrxID)</label>
       <input type="text" id="trxid" placeholder="ট্রান্জ্যাকশন আইডি দিন" maxlength="20">
@@ -146,8 +156,33 @@ function updateSendTo() {
     document.getElementById('trxid').placeholder = 'ট্রান্জ্যাকশন আইডি দিন';
     senderWrap.style.display = '';
   }
+  /* Per-provider send-money steps (the original's gateway shows these). */
+  var stepsHost = document.getElementById('dep-steps');
+  if (stepsHost) {
+    if (provider === 'binance') {
+      stepsHost.innerHTML = '<p class="page-sub">Binance অ্যাপ থেকে USDT পাঠান, তারপর অর্ডার আইডি দিয়ে সাবমিট করুন — অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।</p>';
+    } else {
+      var num = payNumbers[provider] || '';
+      var amt = parseInt(document.getElementById('amount').value, 10);
+      var steps = payInstructions(provider, num, '৳' + (isNaN(amt) ? 0 : amt));
+      var sh = '<ol class="pay-steps">';
+      var si;
+      for (si = 0; si < steps.length; si++) { sh += '<li>' + esc(steps[si]) + '</li>'; }
+      sh += '</ol>';
+      stepsHost.innerHTML = sh;
+    }
+  }
 }
 document.getElementById('provider').onchange = updateSendTo;
+/* Quick amounts (the original's amount shortcuts: 100 / 300 / 720 ...). */
+var chips = document.getElementById('quick-amounts').getElementsByTagName('button');
+var qi;
+for (qi = 0; qi < chips.length; qi++) {
+  chips[qi].onclick = function () { document.getElementById('amount').value = this.getAttribute('data-amt'); };
+}
+apiUser('GET', '/api/me').then(function (d) {
+  if (d && d.user && d.user.email) { document.getElementById('login-email-line').textContent = 'লগইন: ' + d.user.email; }
+});
 document.getElementById('copy-num-btn').onclick = function () {
   var provider = document.getElementById('provider').value;
   copyNum(payNumbers[provider] || '', this);

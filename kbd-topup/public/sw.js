@@ -1,9 +1,11 @@
-/* KBD TopUp service worker v4 — network-first for PAGES (login/register must
+/* KBD TopUp service worker v5 — network-first for PAGES (login/register must
  * never go stale), cache-first for static assets, network-only for API.
+ * v5: compare pass 5 (profile drawer, real bn/en toggle, refer + video task,
+ * pay cancel, coin rate 500) — cache bump so phones drop the old JS/CSS/pages.
  * v4: mobile header fit (logo 8rem + flex safety net at <=640px) — cache bump
  * so phones drop the old CSS/JS that clipped the wallet pill. v3: manifest/
  * icon fix (PNG 192+512, scope/start_url "/"). Plain JS (old-phone safe). */
-var CACHE = 'kbd-topup-v4';
+var CACHE = 'kbd-topup-v5';
 var STATIC_RE = /\.(html|css|js|png|jpg|jpeg|webp|svg|ico|woff2|json)$/;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

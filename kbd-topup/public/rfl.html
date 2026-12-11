@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>রেফারেল — KBD TopUp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Work+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+<main class="container">
+  <div class="card" style="max-width:560px;margin:40px auto;text-align:center;padding:32px 20px">
+    <h1 class="font-primary" style="font-size:22px">KBD TopUp</h1>
+    <p class="page-sub" id="ref-line" style="margin-top:10px">লোড হচ্ছে...</p>
+    <p class="page-sub">এই লিংক দিয়ে জয়েন করে প্রথম অর্ডার সম্পন্ন করলে আপনার বন্ধু বোনাস কয়েন পাবেন — আর আপনিও পাবেন ডেইলি ক্লেইম ও স্পিন কয়েন।</p>
+    <div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <a class="btn" id="ref-register" href="register.html">রেজিস্টার করুন</a>
+      <a class="btn ghost" id="ref-login" href="login.html">লগইন করুন</a>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="site-footer"></footer>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<script src="app.js"></script>
+<script>
+initPage('home');
+/* /rfl/<code> — the original's referral link. The code is saved so the
+ * referrer is recorded when the visitor registers / logs in
+ * (POST /api/updaterefrl, fired by login.html / register.html). */
+var code = pathSegment(1) || queryParam('code') || '';
+if (code) {
+  try { localStorage.setItem('topup_ref', code); } catch (e) {}
+  document.getElementById('ref-register').href = 'register.html?ref=' + encodeURIComponent(code);
+  document.getElementById('ref-login').href = 'login.html?ref=' + encodeURIComponent(code);
+  api('GET', '/api/referral/by-code?code=' + encodeURIComponent(code)).then(function (d) {
+    var line = document.getElementById('ref-line');
+    if (d && d.success !== false && d.name) { line.textContent = d.name + ' আপনাকে আমন্ত্রণ জানিয়েছেন!'; }
+    else { line.textContent = 'এই রেফারেল লিংকটি সঠিক নয়।'; }
+  });
+} else {
+  document.getElementById('ref-line').textContent = 'রেফারেল কোড পাওয়া যায়নি।';
+}
+</script>
+</body>
+</html>

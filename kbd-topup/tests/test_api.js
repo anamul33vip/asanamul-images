@@ -73,8 +73,9 @@ var runTag = String(Date.now()).slice(-8);
 var PHONE = '013' + runTag; /* unique per run — a crashed run never blocks the next */
 var EMAIL = 'testuser' + runTag + '@example.com';
 var created = { users: [], products: [], deposits: [], orders: [], notices: [], banners: [], coupons: [],
-  shopOrders: [], addresses: [], reviews: [] };
+  shopOrders: [], addresses: [], reviews: [], codes: [] };
 var EMAIL2 = 'testuser2' + runTag + '@example.com';
+var EMAIL3 = 'testuser3' + runTag + '@example.com';
 var GOOG_EMAIL = 'googleonly' + runTag + '@example.com';
 
 /* Stub gateway + UID-lookup server: mimics the original gateway's verify
@@ -122,6 +123,7 @@ function cleanup() {
   jobs.push(del('/users_by_phone/' + '880' + PHONE.slice(1)));
   jobs.push(del('/users_by_email/' + EMAIL.replace(/\./g, '_')));
   jobs.push(del('/users_by_email/' + EMAIL2.replace(/\./g, '_')));
+  jobs.push(del('/users_by_email/' + EMAIL3.replace(/\./g, '_')));
   jobs.push(del('/users_by_email/' + GOOG_EMAIL.replace(/\./g, '_')));
   jobs.push(del('/users_by_email/' + ('nohook' + runTag + '@example.com').replace(/\./g, '_')));
   created.products.forEach(function (id) { jobs.push(del('/products/' + id)); });
@@ -141,7 +143,8 @@ function cleanup() {
       });
     }).catch(function () {});
   }
-  return Promise.all([delByUser('transactions'), delByUser('coin_logs')]).then(function () {
+  created.codes.forEach(function (c) { jobs.push(del('/referral_codes/' + c)); });
+  return Promise.all([delByUser('transactions'), delByUser('coin_logs'), delByUser('video_tasks'), delByUser('referral_codes')]).then(function () {
     return Promise.all(jobs);
   });
 }
@@ -552,6 +555,111 @@ async function main() {
   var rf2 = await req('POST', '/api/updaterefrl', { ref: userId }, tok2);
   check('updaterefrl second time keeps first referrer', rf2.status === 200 && rf2.body.referred_by === userId, JSON.stringify(rf2.body));
 
+  /* ---- pass 5: referral codes, profile, video task, redeem rate, cancel ---- */
+  /* redeem rate is the original's rule: 500 coins = ৳1 (100 coins = 0.2 TK) */
+  var stRate = await req('GET', '/api/settings');
+  check('settings coin_redeem_rate is 500 (original rule)', stRate.status === 200 && stRate.body.settings.coin_redeem_rate === 500 && stRate.body.settings.min_redeem === 5000, JSON.stringify(stRate.body.settings));
+  /* referral code: /api/me carries a cuid-style code + /rfl/ link */
+  var meCode = await req('GET', '/api/me', null, tok);
+  var myCode = meCode.body && meCode.body.user && meCode.body.user.referral_code;
+  check('me carries referral_code + referral_link', meCode.status === 200 && typeof myCode === 'string' && /^c[a-z0-9]{24}$/.test(myCode) && meCode.body.referral_link === '/rfl/' + myCode, JSON.stringify(meCode.body));
+  if (myCode) { created.codes.push(myCode); }
+  var byCode = await req('GET', '/api/referral/by-code?code=' + myCode);
+  check('referral by-code resolves to Test User', byCode.status === 200 && byCode.body.name === 'Test User', JSON.stringify(byCode.body));
+  var byCodeBad = await req('GET', '/api/referral/by-code?code=cbadcodebadcodebadcode00');
+  check('referral by-code bad code -> 404', byCodeBad.status === 404, JSON.stringify(byCodeBad.body));
+  var rflPage = await req('GET', '/rfl/' + myCode);
+  check('GET /rfl/<code> serves the referral page', rflPage.status === 200 && rflPage.text.indexOf('রেফারেল') !== -1, rflPage.text.slice(0, 200));
+  /* third user joins via the code (not the raw user id) */
+  var rg3 = await req('POST', '/api/register', { name: 'Ref Code User', email: EMAIL3, password: 'test1234' });
+  check('third user register ok', rg3.status === 200 && rg3.body.token, JSON.stringify(rg3.body));
+  var user3Id = rg3.body.user.id;
+  created.users.push(user3Id);
+  if (rg3.body.user.referral_code) { created.codes.push(rg3.body.user.referral_code); }
+  var tok3 = rg3.body.token;
+  var rfCodeBad = await req('POST', '/api/updaterefrl', { ref: 'cbadcodebadcodebadcode00' }, tok3);
+  check('updaterefrl bad code -> 404', rfCodeBad.status === 404, JSON.stringify(rfCodeBad.body));
+  var rfCode = await req('POST', '/api/updaterefrl', { ref: myCode }, tok3);
+  check('updaterefrl with /rfl/ code records referrer', rfCode.status === 200 && rfCode.body.referred_by === userId, JSON.stringify(rfCode.body));
+  var rfCodeLocked = await req('POST', '/api/updaterefrl', { ref: 'cbadcodebadcodebadcode00' }, tok3);
+  check('updaterefrl after set keeps first referrer', rfCodeLocked.status === 200 && rfCodeLocked.body.referred_by === userId, JSON.stringify(rfCodeLocked.body));
+  /* profile update: rename + Telegram username, then restore the name */
+  var puBad = await req('POST', '/api/profile/update', { telegram: 'bad name!' }, tok);
+  check('profile update bad telegram -> 400', puBad.status === 400, JSON.stringify(puBad.body));
+  var puShort = await req('POST', '/api/profile/update', { name: 'X' }, tok);
+  check('profile update short name -> 400', puShort.status === 400, JSON.stringify(puShort.body));
+  var pu1 = await req('POST', '/api/profile/update', { name: 'Test User Renamed', telegram: 'testuser_tg' }, tok);
+  check('profile update ok', pu1.status === 200 && pu1.body.user.name === 'Test User Renamed' && pu1.body.user.telegram === 'testuser_tg', JSON.stringify(pu1.body));
+  var mePu = await req('GET', '/api/me', null, tok);
+  check('me shows renamed profile + telegram', mePu.status === 200 && mePu.body.user.name === 'Test User Renamed' && mePu.body.user.telegram === 'testuser_tg', JSON.stringify(mePu.body));
+  var puBack = await req('POST', '/api/profile/update', { name: 'Test User' }, tok);
+  check('profile name restored', puBack.status === 200 && puBack.body.user.name === 'Test User', JSON.stringify(puBack.body));
+  /* video task: submit -> second submit blocked -> admin approve credits 5000 once */
+  var vtBad = await req('POST', '/api/video-task/submit', { video_url: 'not a url' }, tok2);
+  check('video task bad url -> 400', vtBad.status === 400, JSON.stringify(vtBad.body));
+  var vt1 = await req('POST', '/api/video-task/submit', { video_url: 'https://youtu.be/test123' }, tok2);
+  check('video task submit ok (pending)', vt1.status === 200 && vt1.body.task && vt1.body.task.status === 'pending', JSON.stringify(vt1.body));
+  var vtTaskId = vt1.body.task.id;
+  var vt2 = await req('POST', '/api/video-task/submit', { video_url: 'https://youtu.be/test456' }, tok2);
+  check('video task second while pending -> 400', vt2.status === 400, JSON.stringify(vt2.body));
+  var vtMine = await req('GET', '/api/video-task/mine', null, tok2);
+  check('video task mine lists it', vtMine.status === 200 && (vtMine.body.tasks || []).some(function (x) { return x.id === vtTaskId; }), JSON.stringify(vtMine.body));
+  var vtAdm = await req('GET', '/api/admin/video-tasks', null, adminTok);
+  check('admin video tasks lists it', vtAdm.status === 200 && (vtAdm.body.tasks || []).some(function (x) { return x.id === vtTaskId; }), JSON.stringify(vtAdm.body).slice(0, 300));
+  var vtAp = await req('POST', '/api/admin/video-tasks/' + vtTaskId, { action: 'approve' }, adminTok);
+  check('admin approve video task credits 5000', vtAp.status === 200 && vtAp.body.credited === 5000, JSON.stringify(vtAp.body));
+  var meVt = await req('GET', '/api/me', null, tok2);
+  check('user2 coins 5000 after video approve', meVt.status === 200 && meVt.body.user.coins === 5000, JSON.stringify(meVt.body));
+  var vtAp2 = await req('POST', '/api/admin/video-tasks/' + vtTaskId, { action: 'approve' }, adminTok);
+  check('admin approve twice -> 400 (no double credit)', vtAp2.status === 400, JSON.stringify(vtAp2.body));
+  var meVt2 = await req('GET', '/api/me', null, tok2);
+  check('user2 coins still 5000 after double approve', meVt2.status === 200 && meVt2.body.user.coins === 5000, JSON.stringify(meVt2.body));
+  var vt3 = await req('POST', '/api/video-task/submit', { video_url: 'https://youtu.be/test789' }, tok2);
+  check('video task submit again after decision ok', vt3.status === 200 && vt3.body.task.status === 'pending', JSON.stringify(vt3.body));
+  var vtRj = await req('POST', '/api/admin/video-tasks/' + vt3.body.task.id, { action: 'reject', note: 'not about the site' }, adminTok);
+  check('admin reject video task ok', vtRj.status === 200 && vtRj.body.task.status === 'rejected', JSON.stringify(vtRj.body));
+  var meVt3 = await req('GET', '/api/me', null, tok2);
+  check('user2 coins still 5000 after reject', meVt3.status === 200 && meVt3.body.user.coins === 5000, JSON.stringify(meVt3.body));
+  /* redeem at the real rate: 5000 coins -> ৳10 (not ৳50) */
+  var meW0 = await req('GET', '/api/me', null, tok2);
+  var wBefore = meW0.body.user.wallet;
+  var cr5k = await req('POST', '/api/coins/redeem', { coins: 5000 }, tok2);
+  check('redeem 5000 coins -> ৳10 at rate 500', cr5k.status === 200 && cr5k.body.credited === 10 && cr5k.body.coins_used === 5000, JSON.stringify(cr5k.body));
+  var meW1 = await req('GET', '/api/me', null, tok2);
+  check('wallet +10 and coins 0 after redeem', meW1.status === 200 && meW1.body.user.wallet === wBefore + 10 && meW1.body.user.coins === 0, JSON.stringify(meW1.body));
+  var crAgain = await req('POST', '/api/coins/redeem', { coins: 5000 }, tok2);
+  check('redeem with 0 coins -> 400 insufficient', crAgain.status === 400, JSON.stringify(crAgain.body));
+  var setCoins = await fetch('https://as-anamul-default-rtdb.firebaseio.com/adwatch/cfg/kbdtopup/users/' + user2Id + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coins: 10000 }) });
+  check('seed 10000 coins on user2', setCoins.status === 200, 'got ' + setCoins.status);
+  var cr6k = await req('POST', '/api/coins/redeem', { coins: 6000 }, tok2);
+  check('redeem 6000 coins -> ৳12 at rate 500', cr6k.status === 200 && cr6k.body.credited === 12 && cr6k.body.coins_used === 6000, JSON.stringify(cr6k.body));
+  var meW2 = await req('GET', '/api/me', null, tok2);
+  check('coins 4000 after partial redeem', meW2.status === 200 && meW2.body.user.coins === 4000, JSON.stringify(meW2.body));
+  var crIns = await req('POST', '/api/coins/redeem', { coins: 5000 }, tok2);
+  check('redeem 5000 with 4000 balance -> 400 insufficient', crIns.status === 400 && String(crIns.body.msg || '').indexOf('কয়েন কম আছে') !== -1, JSON.stringify(crIns.body));
+  /* coin history: video reward + redeems, paginated */
+  var ch0 = await req('GET', '/api/coin-history', null);
+  check('coin history unauth -> 401', ch0.status === 401, JSON.stringify(ch0.body));
+  var ch1 = await req('GET', '/api/coin-history?page=1&per=2', null, tok2);
+  check('coin history page 1 (2 per page)', ch1.status === 200 && (ch1.body.logs || []).length === 2 && ch1.body.total >= 3 && ch1.body.pages >= 2, JSON.stringify(ch1.body));
+  var chAll = await req('GET', '/api/coin-history?per=50', null, tok2);
+  check('coin history all: video_reward + redeem entries', chAll.status === 200 && (chAll.body.logs || []).some(function (x) { return x.type === 'video_reward' && x.amount === 5000; }) && (chAll.body.logs || []).some(function (x) { return x.type === 'redeem' && x.amount === -5000; }), JSON.stringify(chAll.body).slice(0, 400));
+  /* pay cancel: buyer cancels a pending instant order for real */
+  var ipC = await req('POST', '/api/pay/instant', { product_id: pid, pack_label: '25 Diamond', fields: { 'FF UID': '123456' } }, tok);
+  check('instant order for cancel test', ipC.status === 200 && ipC.body.order, JSON.stringify(ipC.body));
+  var cancelOrdId = ipC.body.order.id;
+  created.orders.push(cancelOrdId);
+  var pcUnauth = await req('POST', '/api/pay/cancel', { order_id: cancelOrdId });
+  check('pay cancel unauth -> 401', pcUnauth.status === 401, JSON.stringify(pcUnauth.body));
+  var pcOther = await req('POST', '/api/pay/cancel', { order_id: cancelOrdId }, tok2);
+  check('pay cancel other user -> 403', pcOther.status === 403, JSON.stringify(pcOther.body));
+  var pc1 = await req('POST', '/api/pay/cancel', { order_id: cancelOrdId }, tok);
+  check('pay cancel own pending order ok', pc1.status === 200 && pc1.body.cancelled === true, JSON.stringify(pc1.body));
+  var pcGet = await req('GET', '/api/pay/order?order_id=' + cancelOrdId, null, tok);
+  check('cancelled order reads cancelled', pcGet.status === 200 && pcGet.body.order.status === 'cancelled', JSON.stringify(pcGet.body));
+  var pc2 = await req('POST', '/api/pay/cancel', { order_id: cancelOrdId }, tok);
+  check('pay cancel twice -> 400', pc2.status === 400, JSON.stringify(pc2.body));
+
   /* level bonus: big order (2500) completes -> Bronze 0.1% = ৳3 bonus */
   var prL = await req('POST', '/api/admin/products',
     { name: 'TEST Level Pack', category: 'FF UID TopUp', category_id: 3,
@@ -657,10 +765,10 @@ async function main() {
   check('review on someone elses order -> 404', rvBad.status === 404, JSON.stringify(rvBad.body));
 
   /* admin settings: new keys editable */
-  var stSet = await req('POST', '/api/admin/settings', { contact_email: 'khelobangladeshtopup@gmail.com', coin_redeem_rate: 100, referral_bonus_coins: 500, spin_prizes: [0, 10, 50, 100, 500], spin_wheel_enabled: '1', spin_offers: [{ product_id: '30', pack: '25 Diamond💎', price: 11 }, { product_id: '41', pack: 'Weekly 🎫', price: 99 }] }, adminTok);
+  var stSet = await req('POST', '/api/admin/settings', { contact_email: 'khelobangladeshtopup@gmail.com', coin_redeem_rate: 500, referral_bonus_coins: 500, spin_prizes: [0, 10, 50, 100, 500], spin_wheel_enabled: '1', spin_offers: [{ product_id: '30', pack: '25 Diamond💎', price: 11 }, { product_id: '41', pack: 'Weekly 🎫', price: 99 }] }, adminTok);
   check('admin settings new keys save', stSet.status === 200 && stSet.body.settings.contact_email === 'khelobangladeshtopup@gmail.com' && stSet.body.settings.referral_bonus_coins === 500 && stSet.body.settings.spin_wheel_enabled === '1' && Array.isArray(stSet.body.settings.spin_offers) && stSet.body.settings.spin_offers.length === 2, JSON.stringify(stSet.body));
   var stPub = await req('GET', '/api/settings');
-  check('public settings exposes contact_email + registration_open', stPub.status === 200 && stPub.body.settings.contact_email === 'khelobangladeshtopup@gmail.com' && stPub.body.settings.registration_open === true, JSON.stringify(stPub.body));
+  check('public settings exposes contact_email + registration_open + coin rate 500', stPub.status === 200 && stPub.body.settings.contact_email === 'khelobangladeshtopup@gmail.com' && stPub.body.settings.registration_open === true && stPub.body.settings.coin_redeem_rate === 500, JSON.stringify(stPub.body));
 
   /* admin users list carries coins */
   var au = await req('GET', '/api/admin/users', null, adminTok);

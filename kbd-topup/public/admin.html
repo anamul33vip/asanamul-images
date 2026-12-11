@@ -47,6 +47,7 @@
       <button data-tab="orders">অর্ডার</button>
       <button data-tab="deposits">ডিপোজিট</button>
       <button data-tab="shoporders">শপ অর্ডার</button>
+      <button data-tab="videotasks">ভিডিও টাস্ক</button>
       <button data-tab="products">প্রোডাক্ট</button>
       <button data-tab="users">ইউজার</button>
       <button data-tab="banners">ব্যানার</button>
@@ -131,6 +132,7 @@ function loadTab(tab) {
   if (tab === 'orders') { return loadOrders('pending'); }
   if (tab === 'deposits') { return loadDeposits('pending'); }
   if (tab === 'shoporders') { return loadShopOrders(); }
+  if (tab === 'videotasks') { return loadVideoTasks(); }
   if (tab === 'products') { return loadProducts(); }
   if (tab === 'users') { return loadUsers(); }
   if (tab === 'banners') { return loadBanners(); }
@@ -258,6 +260,40 @@ function reverifyDeposit(id) {
     if (!d || d.success === false) { if (!needLoginAgain(d)) { showMsg(msgEl, (d && d.msg) ? d.msg : 'যাচাই হয়নি', 'err'); } return; }
     showMsg(msgEl, (d.msg || 'হয়ে গেছে'), 'ok');
     loadDeposits('pending');
+  });
+}
+
+/* ---------- video tasks (5000-coin upload task) ---------- */
+function loadVideoTasks() {
+  apiAdmin('GET', '/api/admin/video-tasks').then(function (d) {
+    if (!d || d.success === false) { if (!needLoginAgain(d)) { showMsg(msgEl, (d && d.msg) ? d.msg : 'লোড করা যায়নি', 'err'); } return; }
+    var list = d.tasks || [];
+    var html = '<div class="section"><h2 class="section-title">ভিডিও টাস্ক (' + list.length + ')</h2>';
+    if (!list.length) { html += '<div class="empty">কোনো ভিডিও টাস্ক নেই।</div>'; tabBody.innerHTML = html; return; }
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var task = list[i];
+      html += '<div class="list-row"><div class="row-top"><div><div class="title">' + esc(task.userName || task.userId) + '</div>'
+        + '<div class="meta"><a href="' + esc(task.video_url) + '" target="_blank" rel="noopener">' + esc(task.video_url) + '</a><br>' + esc(fmtDate(task.created_at))
+        + (task.note ? '<br>নোট: ' + esc(task.note) : '') + '</div></div>'
+        + '<div>' + statusBadge(task.status) + '</div></div>';
+      if (task.status === 'pending') {
+        html += '<div class="actions"><button class="btn small" onclick="decideVideoTask(\'' + task.id + '\', \'approve\')">অ্যাপ্রুভ (+৫০০০ কয়েন)</button>'
+          + '<button class="btn small danger" onclick="decideVideoTask(\'' + task.id + '\', \'reject\')">বাতিল</button></div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    tabBody.innerHTML = html;
+  });
+}
+function decideVideoTask(id, action) {
+  var note = askNote(action === 'approve' ? 'অ্যাপ্রুভ' : 'বাতিল');
+  if (note === null) { return; }
+  apiAdmin('POST', '/api/admin/video-tasks/' + encodeURIComponent(id), { action: action, note: note }).then(function (d) {
+    if (!d || d.success === false) { if (!needLoginAgain(d)) { showMsg(msgEl, (d && d.msg) ? d.msg : 'সেভ হয়নি', 'err'); } return; }
+    showMsg(msgEl, action === 'approve' ? ('অ্যাপ্রুভ হয়েছে — +' + (d.credited || 5000) + ' কয়েন') : 'বাতিল হয়েছে', 'ok');
+    loadVideoTasks();
   });
 }
 
@@ -689,7 +725,8 @@ function loadSettings() {
       + '<div class="field"><label>ডেইলি ক্লেইম কয়েন</label><input type="number" id="st-daily" value="' + (s.dailyclame || 50) + '"></div>'
       + '<div class="field"><label>সর্বনিম্ন রিডিম কয়েন</label><input type="number" id="st-minredeem" value="' + (s.min_redeem || 5000) + '"></div>'
       + '<div class="field"><label>রেফারেল বোনাস কয়েন</label><input type="number" id="st-refbonus" value="' + (s.referral_bonus_coins || 500) + '"></div>'
-      + '<div class="field"><label>রিডিম রেট (কয়েন প্রতি ৳১)</label><input type="number" id="st-rate" value="' + (s.coin_redeem_rate || 100) + '"></div>'
+      + '<div class="field"><label>রিডিম রেট (কয়েন প্রতি ৳১)</label><input type="number" id="st-rate" value="' + (s.coin_redeem_rate || 500) + '"></div>'
+      + '<div class="field"><label>ভিডিও টাস্ক পুরস্কার (কয়েন)</label><input type="number" id="st-videoreward" value="' + (s.video_reward_coins || 5000) + '"></div>'
       + '<div class="field"><label>স্পিন পুরস্কার (কমা দিয়ে, কয়েন)</label><input type="text" id="st-prizes" value="' + esc(prizes) + '"></div>'
       + '<div class="check-row"><input type="checkbox" id="st-spinwheel"' + (String(s.spin_wheel_enabled) !== '0' ? ' checked' : '') + '><label for="st-spinwheel">লাকি স্পিন হুইল চালু</label></div>'
       + '<div class="field"><label>স্পিন অফার (JSON — প্রতিটি: {"product_id":"47","pack":"প্যাকের নাম","price":49})</label><textarea id="st-offers" rows="3">' + esc(JSON.stringify(s.spin_offers || [])) + '</textarea></div>'
@@ -724,7 +761,8 @@ function saveSettings() {
     dailyclame: parseInt(document.getElementById('st-daily').value, 10) || 50,
     min_redeem: parseInt(document.getElementById('st-minredeem').value, 10) || 5000,
     referral_bonus_coins: parseInt(document.getElementById('st-refbonus').value, 10) || 500,
-    coin_redeem_rate: parseInt(document.getElementById('st-rate').value, 10) || 100,
+    coin_redeem_rate: parseInt(document.getElementById('st-rate').value, 10) || 500,
+    video_reward_coins: parseInt(document.getElementById('st-videoreward').value, 10) || 5000,
     spin_prizes: document.getElementById('st-prizes').value,
     spin_wheel_enabled: document.getElementById('st-spinwheel').checked ? '1' : '0',
     spin_offers: document.getElementById('st-offers').value
