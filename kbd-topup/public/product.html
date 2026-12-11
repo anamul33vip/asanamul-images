@@ -195,7 +195,7 @@ function renderPayMethods() {
   var html = '<div class="pay-grid">'
     + '<button type="button" class="pay-card' + (payMethod === 'wallet' ? ' selected' : '') + '" data-pay="wallet">'
     + (payMethod === 'wallet' ? '<span class="pay-ribbon"></span>' : '')
-    + '<img class="pay-img" src="/images/wallet-pay.jpg" alt="ওয়ালেট">'
+    + '<img class="pay-img" src="/images/logo.jpg" alt="ওয়ালেট">'
     + '<span class="pay-cap"><span class="pay-name">ওয়ালেট পে</span>'
     + '<span class="pay-sub' + (lowWallet ? ' low' : '') + '">' + (lowWallet ? 'অপর্যাপ্ত ব্যালেন্স' : 'ব্যালেন্স থেকে কাটা হবে') + '</span></span></button>'
     + '<button type="button" class="pay-card' + (payMethod === 'instant' ? ' selected' : '') + '" data-pay="instant">'

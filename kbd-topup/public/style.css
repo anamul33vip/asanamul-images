@@ -376,7 +376,11 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .chat-btn:hover { text-decoration: none; filter: brightness(1.07); }
 .chat-btn small { display: block; font-size: 11px; font-weight: 500; opacity: .9; }
 .chat-btn b { display: block; font-size: 15px; line-height: 1.2; }
-.chat-btn .cb-ico { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9999px; background: rgba(255,255,255,.25); font-size: 18px; }
+.chat-btn .cb-ico { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9999px; background: #fff; color: #25d366; }
+.chat-btn .cb-ico svg { display: block; height: 20px; width: 20px; }
+.chat-wa .cb-ico { color: #25d366; }
+.chat-tg .cb-ico { color: #229ed9; }
+.chat-ms .cb-ico { color: #a855f7; }
 .chat-wa { background: #25d366; }
 .chat-tg { background: #29a9eb; }
 .chat-ms { background: linear-gradient(135deg, #0084ff, #a855f7); }
@@ -435,17 +439,38 @@ footer.site-footer { background: linear-gradient(135deg, #101c49, #0a1233); colo
 .pin-box { display: flex; align-items: stretch; border: 1px solid #e2e8f0; border-radius: .5rem; overflow: hidden; max-width: 320px; }
 .pin-box .pin-val { flex: 1; display: grid; place-items: center; font-size: 20px; font-weight: 800; letter-spacing: 2px; background: #fff; padding: 10px; }
 .pin-box .pin-copy { background: #1d4ed8; color: #fff; border: none; padding: 0 18px; font-size: 18px; cursor: pointer; }
-/* Floating support FAB (video f_018). */
-.support-fab { position: fixed; right: 14px; bottom: 86px; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-@media (min-width: 768px) { .support-fab { bottom: 20px; } }
-.fab-main { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 9999px; background: #fff; color: #1d4ed8; font-size: 26px; border: none; cursor: pointer; box-shadow: 0 8px 20px rgba(15,23,42,.25); }
-.fab-main.open { background: #1d4ed8; color: #fff; }
-.fab-item { display: none; place-items: center; width: 48px; height: 48px; border-radius: 9999px; color: #fff; font-size: 22px; box-shadow: 0 6px 16px rgba(15,23,42,.25); }
-.fab-item:hover { text-decoration: none; filter: brightness(1.1); }
-.support-fab.open .fab-item { display: grid; }
-.fab-msg { background: #0084ff; }
-.fab-wa { background: #25d366; }
-.fab-tg { background: #29a9eb; }
+/* Floating support FAB — old site "buttonizer" (video f_001/f_018/f_022, live
+ * old CSS 029eebff5e1183fe.css): white 60px circle, dark-blue (#00008b, the old
+ * --primary 240 100% 27.25%) line headphone icon, pulsing ring, wiggling icon;
+ * tap opens Messenger / WhatsApp / Telegram brand-logo buttons that pop in
+ * step by step; launcher becomes a dark-blue X. */
+.buttonizer{align-items:flex-end;bottom:96px;display:flex;flex-direction:column;gap:.85rem;position:fixed;right:16px;z-index:99}
+.help-icon-stack{align-items:center;display:none;flex-direction:column;gap:.65rem}
+.buttonizer.open .help-icon-stack{display:flex}
+.help-icon-btn{align-items:center;animation:helpIconPop .42s cubic-bezier(.34,1.56,.64,1) backwards;border-radius:9999px;box-shadow:0 10px 22px rgba(17,24,39,.22),0 3px 8px rgba(17,24,39,.12);color:#fff;display:flex;height:46px;justify-content:center;transition:transform .15s ease,filter .15s ease,box-shadow .15s ease;width:46px}
+.help-icon-btn:last-child{animation-delay:0s}
+.help-icon-btn:nth-last-child(2){animation-delay:.07s}
+.help-icon-btn:nth-last-child(3){animation-delay:.14s}
+.help-icon-btn:hover{filter:brightness(1.06);box-shadow:0 14px 28px rgba(17,24,39,.28),0 4px 10px rgba(17,24,39,.16);transform:translateY(-3px) scale(1.05)}
+.help-icon-btn:active{transform:translateY(-1px) scale(.96)}
+.help-icon-btn svg{height:22px;width:22px}
+.help-icon-messenger{background:#0084ff}
+.help-icon-whatsapp{background:#25d366}
+.help-icon-telegram{background:#229ed9}
+.help-launcher{align-items:center;background:#fff;border:0;border-radius:9999px;box-shadow:0 0 0 6px rgba(0,0,139,.14),0 0 0 12px rgba(0,0,139,.07),0 10px 26px rgba(17,24,39,.18);color:#00008b;cursor:pointer;display:flex;height:60px;justify-content:center;padding:0;position:relative;transition:filter .2s ease,box-shadow .2s ease,transform .2s ease,background .2s ease,color .2s ease;width:60px}
+.help-launcher[aria-expanded=true]{background:#00008b;color:#fff}
+.help-launcher:before{animation:helpPulse 2.2s ease-out infinite;border:2px solid rgba(0,0,139,.45);border-radius:inherit;content:"";inset:-6px;position:absolute}
+.help-launcher:hover{filter:brightness(.97);transform:translateY(-3px)}
+.help-launcher:active{transform:translateY(-1px) scale(.94)}
+.help-launcher-icon{align-items:center;animation:helpIconSwap .36s cubic-bezier(.34,1.56,.64,1);display:flex;justify-content:center}
+.help-launcher:not([aria-expanded=true]) .help-launcher-icon{animation:helpIconSwap .36s cubic-bezier(.34,1.56,.64,1),helpIconWiggle 1.8s ease-in-out .5s infinite}
+.help-launcher svg{height:26px;width:26px}
+@keyframes helpPulse{0%{opacity:.75;transform:scale(.96)}80%,to{opacity:0;transform:scale(1.28)}}
+@keyframes helpIconSwap{0%{opacity:0;transform:rotate(-100deg) scale(.4)}60%{opacity:1;transform:rotate(8deg) scale(1.08)}to{opacity:1;transform:rotate(0deg) scale(1)}}
+@keyframes helpIconWiggle{0%,35%,to{transform:rotate(0deg) scale(1)}40%{transform:rotate(-16deg) scale(1.12)}47%{transform:rotate(13deg) scale(1.1)}54%{transform:rotate(-10deg) scale(1.07)}61%{transform:rotate(7deg) scale(1.04)}68%{transform:rotate(-4deg) scale(1.02)}75%{transform:rotate(0deg) scale(1)}}
+@keyframes helpIconPop{0%{opacity:0;transform:translateY(14px) scale(.4)}70%{opacity:1;transform:translateY(-2px) scale(1.06)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media (prefers-reduced-motion:reduce){.help-icon-btn,.help-launcher-icon,.help-launcher:before{animation:none!important}}
+@media (max-width:420px){.buttonizer{bottom:92px;right:12px}.help-launcher{height:52px;width:52px}.help-launcher svg{height:22px;width:22px}.help-icon-btn{height:42px;width:42px}}
 /* Footer tutorial video above the dark footer (video f_024). */
 .footer-video { background: #f1f5f9; padding: 18px 0 4px; }
 .footer-video .fv-in { position: relative; width: 100%; padding-bottom: 56.25%; border-radius: .75rem; overflow: hidden; box-shadow: 0 8px 20px rgba(15,23,42,.12); background: #000; }

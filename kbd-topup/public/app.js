@@ -448,8 +448,16 @@ function renderBottomNav(activeKey) {
   html += '</div>';
   host.innerHTML = html;
 }
-/* Floating support FAB (old site, video): headphones button that expands
- * to Messenger / WhatsApp / Telegram + close. */
+/* Floating support FAB — old site "buttonizer" (video f_001/f_018/f_022, live
+ * layout chunk module 33074 + its CSS): white 60px circle, dark-blue line
+ * headphone icon (pulsing ring, wiggling icon); tap opens Messenger /
+ * WhatsApp / Telegram brand-logo buttons that pop in step by step, and the
+ * launcher becomes a dark-blue X. Links come from settings, same 3 services. */
+var FAB_SVG_HEADPHONES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>';
+var FAB_SVG_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>';
+var FAB_SVG_MESSENGER = '<svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 16C65.1 16 16 62.2 16 124.6c0 32.7 13.4 61.1 35.3 80.8V240l32.3-17.7c9.1 2.5 18.8 3.8 28.9 3.8 62.9 0 112-46.2 112-108.6S190.9 16 128 16Zm12.1 146.2-28.5-30.4-55.6 30.4 61.1-64.9 29.2 30.4 54.8-30.4-61 64.9Z"></path></svg>';
+var FAB_SVG_WHATSAPP = '<svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"></path></svg>';
+var FAB_SVG_TELEGRAM = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.287 5.906c-.778.324-2.334.994-4.666 2.01-.378.15-.577.298-.595.442-.03.243.275.339.69.47l.175.055c.408.133.958.288 1.243.294.26.006.549-.1.868-.32 2.179-1.471 3.304-2.214 3.374-2.23.05-.012.12-.026.166.016.047.041.042.12.037.141-.03.129-1.227 1.241-1.846 1.817-.193.18-.33.307-.358.336a8.154 8.154 0 0 1-.188.186c-.38.366-.664.64.015 1.088.327.216.589.393.85.571.284.194.568.387.936.629.093.06.183.125.27.187.331.236.63.448.997.414.214-.02.435-.22.547-.82.265-1.417.786-4.486.906-5.751a1.426 1.426 0 0 0-.013-.315.337.337 0 0 0-.114-.217.526.526 0 0 0-.31-.093c-.3.005-.763.166-2.984 1.09z"></path></svg>';
 function renderSupportFab() {
   if (document.getElementById('support-fab')) { return; }
   api('GET', '/api/settings').then(function (d) {
@@ -459,19 +467,43 @@ function renderSupportFab() {
     var msgr = s.messenger || 'https://t.me/khelobangladesh_live';
     var box = document.createElement('div');
     box.id = 'support-fab';
-    box.className = 'support-fab';
-    box.innerHTML = '<a class="fab-item fab-msg" href="' + esc(msgr) + '" target="_blank" rel="noopener" aria-label="Messenger">💬</a>'
-      + '<a class="fab-item fab-wa" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="WhatsApp">✆</a>'
-      + '<a class="fab-item fab-tg" href="' + esc(tg) + '" target="_blank" rel="noopener" aria-label="Telegram">✈</a>'
-      + '<button class="fab-main" id="fab-main-btn" type="button" aria-label="সাপোর্ট">🎧</button>';
+    box.className = 'buttonizer';
+    box.innerHTML = '<div class="help-icon-stack">'
+      + '<a class="help-icon-btn help-icon-messenger" href="' + esc(msgr) + '" target="_blank" rel="noopener noreferrer" aria-label="Messenger">' + FAB_SVG_MESSENGER + '</a>'
+      + '<a class="help-icon-btn help-icon-whatsapp" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">' + FAB_SVG_WHATSAPP + '</a>'
+      + '<a class="help-icon-btn help-icon-telegram" href="' + esc(tg) + '" target="_blank" rel="noopener noreferrer" aria-label="Telegram">' + FAB_SVG_TELEGRAM + '</a>'
+      + '</div>'
+      + '<button class="help-launcher" id="fab-main-btn" type="button" aria-expanded="false" aria-label="সাহায্য লাগবে ?"><span class="help-launcher-icon open">' + FAB_SVG_HEADPHONES + '</span></button>';
     document.body.appendChild(box);
-    document.getElementById('fab-main-btn').onclick = function () {
-      var open = box.className.indexOf('open') !== -1;
-      box.className = open ? 'support-fab' : 'support-fab open';
-      this.textContent = open ? '🎧' : '✕';
-      this.className = open ? 'fab-main' : 'fab-main open';
+    var btn = document.getElementById('fab-main-btn');
+    var icon = btn.getElementsByClassName('help-launcher-icon')[0];
+    btn.onclick = function () {
+      var open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      btn.setAttribute('aria-label', open ? 'সাহায্য লাগবে ?' : 'Close support menu');
+      box.className = open ? 'buttonizer' : 'buttonizer open';
+      icon.className = open ? 'help-launcher-icon open' : 'help-launcher-icon close';
+      icon.innerHTML = open ? FAB_SVG_HEADPHONES : FAB_SVG_X;
+      icon.style.animation = 'none';
+      void icon.offsetWidth;
+      icon.style.animation = '';
     };
+    renderChatRow(s);
   });
+}
+/* Chat buttons under the homepage banner (old site, video f_001): WhatsApp /
+ * Telegram / Messenger wide buttons with a white circle + brand logo. The host
+ * <div class="chat-row" id="chat-row"> lives in index.html; filled from the
+ * same settings the FAB uses, so Admin controls the links. */
+function renderChatRow(s) {
+  var host = document.getElementById('chat-row');
+  if (!host) { return; }
+  var wa = (s && s.whatsapp) || 'https://wa.me/8801817850826';
+  var tg = (s && s.telegram) || 'https://t.me/crackffpanel';
+  var msgr = (s && s.messenger) || 'https://t.me/khelobangladesh_live';
+  host.innerHTML = '<a class="chat-btn chat-wa" href="' + esc(wa) + '" target="_blank" rel="noopener"><span class="cb-ico">' + FAB_SVG_WHATSAPP + '</span><span><small>চ্যাট</small><b>হোয়াটসঅ্যাপ</b></span></a>'
+    + '<a class="chat-btn chat-tg" href="' + esc(tg) + '" target="_blank" rel="noopener"><span class="cb-ico">' + FAB_SVG_TELEGRAM + '</span><span><small>সাপোর্ট</small><b>টেলিগ্রাম</b></span></a>'
+    + '<a class="chat-btn chat-ms" href="' + esc(msgr) + '" target="_blank" rel="noopener"><span class="cb-ico">' + FAB_SVG_MESSENGER + '</span><span><small>চ্যাট</small><b>মেসেঞ্জার</b></span></a>';
 }
 function initPage(bottomKey) {
   captureRef();
