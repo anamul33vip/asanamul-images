@@ -68,7 +68,7 @@ function build(appName, javaCode) {
   run(path.join(BT, "apksigner"), ["sign", "--ks", KS, "--ks-key-alias", "builder",
     "--ks-pass", "pass:builder123", "--key-pass", "pass:builder123",
     "--out", path.join(OUT, apkName), "aligned.apk"]);
-  fs.rmSync(dir, { recursive: true, force: true });
+  try { fs.rmdirSync(dir, { recursive: true }); } catch (e) {}
   return apkName;
 }
 
