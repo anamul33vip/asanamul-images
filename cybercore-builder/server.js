@@ -75,6 +75,28 @@ function build(appName, javaCode) {
   return apkName;
 }
 
+
+function runCode(type, code) {
+  const blocked = /(rm\s+-rf\s+\/(\s|$)|mkfs|shutdown|reboot|:\(\)\s*\{|dd\s+if=)/;
+  if (blocked.test(code)) return "এই কমান্ডটা নিরাপত্তার জন্য বন্ধ রাখা হয়েছে।";
+  const dir = path.join(OUT, "runbox");
+  fs.mkdirSync(dir, { recursive: true });
+  const { execFileSync } = require("child_process");
+  try {
+    const out = type === "python"
+      ? execFileSync("python3", ["-c", code],
+          { cwd: dir, timeout: 15000, maxBuffer: 262144, encoding: "utf8" })
+      : execFileSync("sh", ["-c", code],
+          { cwd: dir, timeout: 15000, maxBuffer: 262144, encoding: "utf8" });
+    return (out || "(কোনো আউটপুট নেই)").slice(0, 8000);
+  } catch (e) {
+    const out = String(e.stdout || "") + String(e.stderr || "");
+    if (e.code === "ETIMEDOUT" || e.signal === "SIGTERM")
+      return (out + "\n[সময় শেষ: ১৫ সেকেন্ড]").slice(0, 8000);
+    return (out || String(e.message || e)).slice(0, 8000);
+  }
+}
+
 const server = http.createServer((req, res) => {
   const send = (code, obj) => {
     res.writeHead(code, { "Content-Type": "application/json" });
@@ -100,6 +122,22 @@ const server = http.createServer((req, res) => {
         const msg = String((e.stderr || e.message || e)).slice(0, 1500);
         send(500, { error: "build failed", detail: msg });
       }
+    });
+    return;
+  }
+
+  if (req.method === "POST" && req.url === "/run") {
+    if (SECRET && req.headers["x-builder-secret"] !== SECRET)
+      return send(401, { error: "unauthorized" });
+    let body = "";
+    req.on("data", c => { body += c; if (body.length > 65536) req.destroy(); });
+    req.on("end", () => {
+      try {
+        const { type, code } = JSON.parse(body);
+        if (!code || code.length > 20000)
+          return send(400, { error: "code missing or too large" });
+        send(200, { ok: true, output: runCode(type === "shell" ? "shell" : "python", code) });
+      } catch (e) { send(500, { error: "run failed" }); }
     });
     return;
   }

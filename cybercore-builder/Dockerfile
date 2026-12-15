@@ -1,6 +1,6 @@
 FROM eclipse-temurin:17-jdk-jammy
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      curl unzip zip nodejs && rm -rf /var/lib/apt/lists/*
+      curl unzip zip nodejs python3 && rm -rf /var/lib/apt/lists/*
 ENV ANDROID_HOME=/opt/android-sdk
 RUN mkdir -p $ANDROID_HOME/cmdline-tools && cd /tmp && \
     curl -sL -o tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip && \
