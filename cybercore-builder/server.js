@@ -27,8 +27,11 @@ if (!fs.existsSync(KS)) {
 
 function build(appName, javaCode) {
   const id = crypto.randomBytes(6).toString("hex");
+  const pkg = "com.cybercore.generated.a" + id.slice(0, 8);
+  javaCode = javaCode.replace(/package\s+com\.cybercore\.generated\s*;/,
+    "package " + pkg + ";");
   const dir = path.join(OUT, id);
-  const srcDir = path.join(dir, "src/com/cybercore/generated");
+  const srcDir = path.join(dir, "src/" + pkg.replace(/\./g, "/"));
   fs.mkdirSync(srcDir, { recursive: true });
   fs.mkdirSync(path.join(dir, "classes"), { recursive: true });
   fs.mkdirSync(path.join(dir, "dex"), { recursive: true });
@@ -36,7 +39,7 @@ function build(appName, javaCode) {
   fs.writeFileSync(path.join(srcDir, "MainActivity.java"), javaCode);
   fs.writeFileSync(path.join(dir, "AndroidManifest.xml"),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android" ' +
-    'package="com.cybercore.generated" android:versionCode="1" android:versionName="1.0">' +
+    'package="' + pkg + '" android:versionCode="1" android:versionName="1.0">' +
     '<uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33"/>' +
     '<uses-permission android:name="android.permission.INTERNET"/>' +
     '<application android:allowBackup="true" android:label="' + safeName + '" ' +
@@ -51,7 +54,7 @@ function build(appName, javaCode) {
   run(path.join(BT, "aapt2"), ["link", "-o", "unsigned.apk", "-I", AJ,
     "--manifest", "AndroidManifest.xml"]);
   run(JAVAC, ["-encoding", "UTF-8", "-source", "8", "-target", "8", "-cp", AJ,
-    "-d", "classes", "src/com/cybercore/generated/MainActivity.java"]);
+    "-d", "classes", "src/" + pkg.replace(/\./g, "/") + "/MainActivity.java"]);
   const classFiles = [];
   (function walk(d) {
     for (const f of fs.readdirSync(d)) {
